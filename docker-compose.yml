@@ -1,0 +1,15 @@
+services:
+  ustaadvoice:
+    build: .
+    container_name: ustaadvoice-app
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DB_PATH=/app/data/ustaadvoice.db
+    volumes:
+      - ustaadvoice_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  ustaadvoice_data:
