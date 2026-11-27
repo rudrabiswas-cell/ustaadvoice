@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any, Dict, Optional
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
@@ -48,6 +49,7 @@ class VoiceCommandRequest(BaseModel):
     simulate_noise: bool = False
     noise_confirmed: bool = False
     input_mode: str = "voice"
+    teach_context: Optional[Dict[str, Any]] = None
 
 
 class AccentRequest(BaseModel):
@@ -105,6 +107,7 @@ def handle_voice_command(payload: VoiceCommandRequest):
         simulate_noise=payload.simulate_noise,
         noise_confirmed=payload.noise_confirmed,
         input_mode=payload.input_mode,
+        teach_context=payload.teach_context,
     )
 
 
