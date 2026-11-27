@@ -7,11 +7,7 @@
   <link rel="manifest" href="/manifest.json" />
   <title>UstaadVoice — Always-On Voice Garage Assistant</title>
   <style>
-    :root {
-      --bg:#090d16; --surface:#111827; --s2:#1a2438; --border:#263248;
-      --text:#f3f4f6; --muted:#9ca3af; --amber:#f59e0b; --green:#10b981;
-      --red:#ef4444; --blue:#3b82f6; --r:14px;
-    }
+    :root { --bg:#090d16; --surface:#111827; --s2:#1a2438; --border:#263248; --text:#f3f4f6; --muted:#9ca3af; --amber:#f59e0b; --green:#10b981; --red:#ef4444; --blue:#3b82f6; --r:14px; }
     * { box-sizing:border-box; margin:0; padding:0; }
     body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; padding-bottom:40px; }
     button { cursor:pointer; font:inherit; border:none; border-radius:9px; transition:0.15s; }
@@ -44,7 +40,6 @@
 
     .status-strip { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; }
     .transcript { width:100%; max-width:840px; text-align:center; font-size:14px; color:#93c5fd; min-height:22px; font-style:italic; }
-
     .reply-box { width:100%; padding:13px; border-radius:10px; background:#0d1526; border:1px solid var(--border); display:flex; flex-direction:column; gap:8px; }
     .reply-head { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); flex-wrap:wrap; }
     .reply-text { font-size:16px; font-weight:600; color:#fef3c7; }
@@ -136,7 +131,7 @@
       </div>
 
       <div id="liveTranscript" class="transcript">
-        Tap "START SHIFT" once with clean hands — then say "Hey Ustaad" or speak any garage command directly.
+        Tap "START SHIFT" once — then say "Amit ka naya khata kholo", "Kuch naya sikho", or "Shift band kar do".
       </div>
 
       <div class="reply-box">
@@ -144,9 +139,7 @@
           <span id="ownerStatus">Owner Voiceprint: Loading...</span>
           <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="speakText(lastSpoken)">Replay Audio</button>
         </div>
-        <div id="replyText" class="reply-text">
-          Ready. Every command speaks aloud AND displays on screen automatically.
-        </div>
+        <div id="replyText" class="reply-text">Ready. Every command speaks aloud AND displays on screen automatically.</div>
         <div id="alertsRow" class="alerts-row"></div>
         <div id="clarifyBar" class="clarify-bar" style="display:none;"></div>
       </div>
@@ -154,17 +147,18 @@
       <div class="fallback">
         <div class="subhead">Keyboard &amp; Demo Shortcuts (Typed Text Never Triggers Noise Guard)</div>
         <div class="row">
-          <input id="cmdInput" class="cmd-input" type="text" placeholder='Type Hinglish command (e.g., "Aaj ka profit dikhao")' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
+          <input id="cmdInput" class="cmd-input" type="text" placeholder='Type Hinglish command (e.g., "Amit ka naya khata kholo")' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
           <button class="btn primary" style="padding:9px 16px;" onclick="sendCommand(null,false,'text',false)">Run Text</button>
           <button class="btn" onclick="testNoiseDemo()">Test Loud Noise Spike</button>
         </div>
         <div class="chips">
-          <button class="chip" onclick="runDemo('Hey Ustaad, Gupta Spares se 10 small MRF tire aaya 10,000 mein, aur naya wrench set liya 800 ka')">1. B2B Stock + Wrench</button>
-          <button class="chip" onclick="runDemo('Ramesh ka bill kholo, ek small MRF tire 1200 mein')">2. Duplicate Name (Ramesh)</button>
+          <button class="chip" onclick="runDemo('Gupta Spares se 10 small MRF tire aaya 10,000 mein, aur naya wrench set liya 800 ka')">1. B2B Stock + Wrench</button>
+          <button class="chip" onclick="runDemo('Amit ke Honda 5544 ka naya khata kholo')">2. New Customer Khata</button>
           <button class="chip" onclick="runDemo('Ramesh ke Pulsar 4412 ka bill kholo. Ek small MRF tire lagao 1,200 mein, aur Motul oil 250 mein')">3. B2C Bill + Piece Loss</button>
-          <button class="chip" onclick="runDemo('Ramesh ke bill mein wrench add karo')">4. Block Tool Sale</button>
-          <button class="chip" onclick="runDemo('Pulsar 4412 band karo, 200 labor jodo')">5. Checkout + UPI Receipt</button>
-          <button class="chip" onclick="runDemo('Aaj ka profit, mahine ka profit, Ramesh ka hisaab aur piece loss dikhao')">6. End-of-Day Audio+Screen P&amp;L</button>
+          <button class="chip" onclick="runDemo('4412 ke bill mein wrench add karo')">4. Block Tool Sale</button>
+          <button class="chip" onclick="runDemo('4412 ka khata band kar do, 200 labor jodo')">5. Close + UPI Receipt</button>
+          <button class="chip" onclick="runDemo('Aaj ka profit, mahine ka profit, Ramesh ka hisaab aur piece loss dikhao')">6. End-of-Day P&amp;L</button>
+          <button class="chip" onclick="runDemo('Kuch naya sikho')">7. Teach Custom Command</button>
         </div>
       </div>
     </section>
@@ -209,18 +203,18 @@
       <div class="modal-head"><strong>Saved Voice &amp; Accent Memory</strong><button class="btn" onclick="closeModal('accentModal')">Close</button></div>
       <div class="subhead">Owner Voiceprint Lock</div>
       <div class="row">
-        <input id="ownerNameInput" type="text" placeholder="Owner name (e.g., Raju Ustaad)" style="flex:1" />
+        <input id="ownerNameInput" type="text" placeholder="Owner name" style="flex:1" />
         <select id="voiceLockSelect"><option value="true">Voiceprint Lock: ON</option><option value="false">Voiceprint Lock: OFF</option></select>
         <button class="btn primary" onclick="saveVoiceProfile()">Save</button>
       </div>
-      <div class="subhead">Teach New Hinglish / Accent Pronunciation</div>
+      <div class="subhead">Teach New Hinglish / Custom Command</div>
       <div class="row">
-        <input id="spokenPhraseInput" type="text" placeholder="Spoken (e.g., motal mobil)" style="flex:1" />
-        <input id="canonicalInput" type="text" placeholder="Maps to (e.g., Motul Engine Oil)" style="flex:1" />
-        <select id="targetTypeSelect"><option value="inventory">Sellable Part</option><option value="tool">Shop Tool</option></select>
+        <input id="spokenPhraseInput" type="text" placeholder="Spoken (e.g., dukaan band)" style="flex:1" />
+        <input id="canonicalInput" type="text" placeholder="Maps to (e.g., shift band)" style="flex:1" />
+        <select id="targetTypeSelect"><option value="inventory">Sellable Part</option><option value="tool">Shop Tool</option><option value="command">Custom Command</option></select>
         <button class="btn primary" onclick="addAccent()">Add</button>
       </div>
-      <div class="subhead">Saved Accent Dictionary</div>
+      <div class="subhead">Saved Accent &amp; Command Dictionary</div>
       <div id="accentList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
   </div>
@@ -236,12 +230,10 @@
     let appState = null, activeTab = "day", lastSpoken = "Ready. Say Hey Ustaad to begin.";
     let recognition = null, shiftActive = false, awaitingCommand = false, isSpeaking = false;
     let wakeTimeout = null, restartTimer = null;
-    let pendingNoise = null, pendingCustomer = null;
+    let pendingNoise = null, pendingCustomer = null, teachContext = null;
 
-    // Matches "Hey Ustaad", "Ustad", common Chrome mishearings ("hey start", "o star"), and Devanagari
     const WAKE_RE = /(?:hey|oye|hello|hi|ok|okay|suno|sun|हे|ओए)?\s*(?:ustaad|ustad|ustadh|start|star|उस्ताद)/i;
-    // Direct garage command keywords so real commands execute immediately without forcing wake-word repeats
-    const GARAGE_INTENT_RE = /\b(?:bill|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|mahine|aaj|labor|labour|band|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|save|restock|aaya|liya|kharida)\b/i;
+    const GARAGE_INTENT_RE = /(?:bill|khata|kholo|naya|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|mahine|aaj|labor|labour|band|ban|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|honda|save|restock|aaya|liya|kharida|likho|shift|shiv|sikho|sikhiye|sikhao|learn|teach|stop|pause|खाता|खोलो|बंद|शिफ्ट|शिव|प्रॉफिट|हिसाब|सीखो|सीखिए|नया|रमेश|टायर|मोबिल|पाना)/i;
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     const rs = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
@@ -268,17 +260,21 @@
     }
 
     function updateOrbUI() {
-      const orb = document.getElementById("voiceOrb");
-      const lbl = document.getElementById("orbLabel");
-      const badge = document.getElementById("shiftBadge");
-      const stopBtn = document.getElementById("stopShiftBtn");
+      const orb = document.getElementById("voiceOrb"), lbl = document.getElementById("orbLabel");
+      const badge = document.getElementById("shiftBadge"), stopBtn = document.getElementById("stopShiftBtn");
       orb.classList.remove("standby", "awake");
 
       if (!shiftActive) {
         lbl.textContent = "START SHIFT";
         badge.className = "badge amber";
-        badge.textContent = "Tap Orb Once to Start Always-On Listening";
+        badge.textContent = "Shift Paused — Tap Orb to Start Always-On Listening";
         stopBtn.style.display = "none";
+      } else if (teachContext) {
+        orb.classList.add("awake");
+        lbl.textContent = "LEARNING...";
+        badge.className = "badge red";
+        badge.textContent = "Interactive Voice Learning Active — Speak Your Reply";
+        stopBtn.style.display = "inline-block";
       } else if (awaitingCommand || pendingNoise || pendingCustomer) {
         orb.classList.add("awake");
         lbl.textContent = "LISTENING...";
@@ -287,14 +283,14 @@
         stopBtn.style.display = "inline-block";
       } else {
         orb.classList.add("standby");
-        lbl.textContent = 'LISTENING';
+        lbl.textContent = "LISTENING";
         badge.className = "badge";
         badge.textContent = 'Always-On Shift Active · Say "Hey Ustaad" or Command';
         stopBtn.style.display = "inline-block";
       }
     }
 
-    function speakText(text) {
+    function speakText(text, preventRestart = false) {
       if (!text) return;
       lastSpoken = text;
       if (!("speechSynthesis" in window)) return;
@@ -313,10 +309,9 @@
         if (done) return;
         done = true;
         isSpeaking = false;
-        if (shiftActive) restartTimer = setTimeout(startMicLoop, 400);
+        if (shiftActive && !preventRestart) restartTimer = setTimeout(startMicLoop, 400);
       };
-      u.onend = resume;
-      u.onerror = resume;
+      u.onend = resume; u.onerror = resume;
       setTimeout(resume, Math.min(14000, Math.max(2500, text.length * 75)));
       window.speechSynthesis.speak(u);
     }
@@ -327,41 +322,30 @@
         setReply("Live mic needs Chrome or Edge. Use the text box or quick chips below.", [{ type:"warning", text:"Mic unavailable in this browser" }]);
         return;
       }
-      shiftActive = true;
-      awaitingCommand = true;
+      shiftActive = true; awaitingCommand = true;
       playChime(820);
-      document.getElementById("liveTranscript").textContent = 'Listening! Speak your Hinglish command now (e.g., "Aaj ka profit dikhao")...';
-      startMicLoop();
-      updateOrbUI();
+      document.getElementById("liveTranscript").textContent = 'Listening! Speak any Hinglish command now...';
+      startMicLoop(); updateOrbUI();
     }
 
     function stopShift() {
-      shiftActive = false;
-      awaitingCommand = false;
-      clearTimeout(wakeTimeout);
-      clearTimeout(restartTimer);
+      shiftActive = false; awaitingCommand = false; teachContext = null;
+      clearTimeout(wakeTimeout); clearTimeout(restartTimer);
       if (recognition) { recognition.onend = null; try { recognition.abort(); } catch (_) {} }
       document.getElementById("liveTranscript").textContent = 'Shift paused. Tap "START SHIFT" to resume hands-free mode.';
       updateOrbUI();
     }
 
-    function restartIfActive() {
-      if (shiftActive && !isSpeaking) startMicLoop();
-    }
+    function restartIfActive() { if (shiftActive && !isSpeaking) startMicLoop(); }
 
     function startMicLoop() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR || !shiftActive || isSpeaking) return;
       clearTimeout(restartTimer);
-
-      if (recognition) {
-        recognition.onend = null;
-        try { recognition.abort(); } catch (_) {}
-      }
+      if (recognition) { recognition.onend = null; try { recognition.abort(); } catch (_) {} }
 
       recognition = new SR();
       recognition.lang = document.getElementById("langSelect").value || "en-IN";
-      // Single-utterance + auto-restart is far more reliable on Android Chrome than continuous=true
       recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
@@ -370,91 +354,74 @@
         let finalText = "", interimText = "", conf = 1;
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const r = event.results[i];
-          if (r.isFinal) {
-            finalText += r[0].transcript;
-            conf = r[0].confidence || 1;
-          } else {
-            interimText += r[0].transcript;
-          }
+          if (r.isFinal) { finalText += r[0].transcript; conf = r[0].confidence || 1; }
+          else { interimText += r[0].transcript; }
         }
-
-        if (interimText) {
-          document.getElementById("liveTranscript").textContent = `Hearing: "${interimText.trim()}"...`;
-        }
+        if (interimText) document.getElementById("liveTranscript").textContent = `Hearing: "${interimText.trim()}"...`;
         const spoken = finalText.trim();
         if (!spoken) return;
 
-        // 1. Hands-free resolution for pending Noise Guard price check
+        // 1. Active Interactive Voice Learning conversation (accepts any reply directly)
+        if (teachContext) {
+          document.getElementById("liveTranscript").textContent = `Learning reply: "${spoken}"`;
+          document.getElementById("cmdInput").value = spoken;
+          sendCommand(spoken, false, "voice", false);
+          return;
+        }
+        // 2. Pending Noise Guard price check
         if (pendingNoise) {
           const matchedOpt = (pendingNoise.options || []).find((o) => spoken.replace(/,/g, "").includes(String(o)));
           if (matchedOpt) {
             const p = pendingNoise; pendingNoise = null;
-            document.getElementById("liveTranscript").textContent = `Confirmed amount: ₹${matchedOpt}`;
-            confirmNoiseOption(p, matchedOpt);
-            return;
+            confirmNoiseOption(p, matchedOpt); return;
           }
         }
-        // 2. Hands-free resolution for duplicate customer name
+        // 3. Pending duplicate customer check
         if (pendingCustomer) {
           const hit = (pendingCustomer.collisions || []).find((c) =>
             c.bike_number.toLowerCase().split(" ").some((pt) => spoken.toLowerCase().includes(pt))
           );
           if (hit) {
             const p = pendingCustomer; pendingCustomer = null;
-            document.getElementById("liveTranscript").textContent = `Selected: ${hit.name} (${hit.bike_number})`;
-            confirmCustomerOption(p, hit);
-            return;
+            confirmCustomerOption(p, hit); return;
           }
         }
 
         const hasWake = WAKE_RE.test(spoken);
         const isGarageCmd = GARAGE_INTENT_RE.test(spoken);
-        // Only trigger automatic Noise Guard if Chrome itself reports very low confidence (< 0.45)
         const veryLowConfidence = conf > 0 && conf < 0.45;
 
         if (hasWake) {
           clearTimeout(wakeTimeout);
           const afterWake = spoken.replace(WAKE_RE, "").replace(/^[\s,!.:-]+/, "").trim();
           if (!afterWake) {
-            awaitingCommand = true;
-            playChime(880);
-            document.getElementById("liveTranscript").textContent = `Wake word heard ("${spoken}") — speak your command now...`;
-            updateOrbUI();
-            speakText("Ji Ustaad, boliye!");
+            awaitingCommand = true; playChime(880);
+            document.getElementById("liveTranscript").textContent = `Wake word heard ("${spoken}") — speak now...`;
+            updateOrbUI(); speakText("Ji Ustaad, boliye!");
             wakeTimeout = setTimeout(() => { awaitingCommand = false; updateOrbUI(); }, 18000);
           } else {
-            awaitingCommand = false;
-            updateOrbUI();
+            awaitingCommand = false; updateOrbUI();
             document.getElementById("liveTranscript").textContent = `Executing: "${spoken}"`;
             document.getElementById("cmdInput").value = afterWake;
             sendCommand(afterWake, false, "voice", veryLowConfidence);
           }
         } else if (awaitingCommand || isGarageCmd) {
-          clearTimeout(wakeTimeout);
-          awaitingCommand = false;
-          updateOrbUI();
+          clearTimeout(wakeTimeout); awaitingCommand = false; updateOrbUI();
           document.getElementById("liveTranscript").textContent = `Executing: "${spoken}"`;
           document.getElementById("cmdInput").value = spoken;
           sendCommand(spoken, false, "voice", veryLowConfidence);
         } else {
-          // Background chatter that is neither wake word nor a garage command
           document.getElementById("liveTranscript").textContent = `Ignored chatter: "${spoken}" (Say "Hey Ustaad" or a garage command)`;
         }
       };
 
       recognition.onerror = (e) => {
         if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-          shiftActive = false;
-          updateOrbUI();
+          stopShift();
           setReply("Microphone permission denied. Allow mic access in browser settings.", [{ type:"danger", text:"Mic permission blocked" }]);
         }
       };
-
-      recognition.onend = () => {
-        if (shiftActive && !isSpeaking) {
-          restartTimer = setTimeout(startMicLoop, 320);
-        }
-      };
+      recognition.onend = () => { if (shiftActive && !isSpeaking) restartTimer = setTimeout(startMicLoop, 320); };
 
       try { recognition.start(); } catch (_) {}
       updateOrbUI();
@@ -476,8 +443,7 @@
       if (!text) return;
 
       document.getElementById("clarifyBar").style.display = "none";
-      pendingNoise = null;
-      pendingCustomer = null;
+      pendingNoise = null; pendingCustomer = null;
 
       try {
         const data = await safeFetch("/api/voice/command", {
@@ -488,20 +454,29 @@
             simulate_noise: loudDetected,
             noise_confirmed: noiseConfirmed,
             input_mode: inputMode,
+            teach_context: teachContext,
           }),
         });
         appState = data.state;
+        teachContext = data.teach_context || null;
         renderAll();
         highlightPanel(data.active_panel);
         setReply(data.spoken_reply, data.alerts || []);
-        speakText(data.spoken_reply);
+
+        if (data.status === "stop_shift") {
+          stopShift();
+          speakText(data.spoken_reply, true);
+          return;
+        }
+
+        speakText(data.spoken_reply, false);
 
         if (data.status === "confirm_noise") {
-          pendingNoise = data;
-          renderNoiseClarification(data);
+          pendingNoise = data; renderNoiseClarification(data);
         } else if (data.status === "clarify_customer") {
-          pendingCustomer = data;
-          renderCustomerClarification(data);
+          pendingCustomer = data; renderCustomerClarification(data);
+        } else if (data.status === "teach_confirm_record") {
+          renderTeachButtons();
         } else if (data.whatsapp_receipt) {
           openReceiptModal(data.whatsapp_receipt);
         } else if (data.intent === "analytics") {
@@ -513,11 +488,22 @@
       }
     }
 
+    function renderTeachButtons() {
+      const bar = document.getElementById("clarifyBar");
+      bar.style.display = "flex";
+      bar.innerHTML = `<strong style="color:#fbbf24;">Record as New Command? (Say "Haan" or "Naa"):</strong>`;
+      [["Haan, record karo", "Haan"], ["Naa, chhodo", "Naa"]].forEach(([lbl, val]) => {
+        const b = document.createElement("button");
+        b.className = val === "Haan" ? "btn primary" : "btn";
+        b.textContent = lbl;
+        b.onclick = () => sendCommand(val, false, "text", false);
+        bar.appendChild(b);
+      });
+    }
+
     function confirmNoiseOption(data, opt) {
       const cleanOrig = data.original_text.replace(/(\d),(\d)/g, "$1$2");
-      const updated = opt === data.suspected_value
-        ? data.original_text
-        : cleanOrig.replace(new RegExp("\\b" + data.suspected_value + "\\b"), String(opt));
+      const updated = opt === data.suspected_value ? data.original_text : cleanOrig.replace(new RegExp("\\b" + data.suspected_value + "\\b"), String(opt));
       document.getElementById("cmdInput").value = updated;
       sendCommand(updated, true, "voice", false);
     }
@@ -534,8 +520,7 @@
       bar.innerHTML = `<strong style="color:#fbbf24;">Noise Guard — Say or Tap Amount:</strong>`;
       (data.options || []).forEach((opt) => {
         const b = document.createElement("button");
-        b.className = "btn primary";
-        b.textContent = `Confirm ${rs(opt)}`;
+        b.className = "btn primary"; b.textContent = `Confirm ${rs(opt)}`;
         b.onclick = () => confirmNoiseOption(data, opt);
         bar.appendChild(b);
       });
@@ -547,8 +532,7 @@
       bar.innerHTML = `<strong style="color:#fbbf24;">Say or Tap Exact Bike:</strong>`;
       (data.collisions || []).forEach((c) => {
         const b = document.createElement("button");
-        b.className = "btn primary";
-        b.textContent = `${c.name} (${c.bike_number})`;
+        b.className = "btn primary"; b.textContent = `${c.name} (${c.bike_number})`;
         b.onclick = () => confirmCustomerOption(data, c);
         bar.appendChild(b);
       });
@@ -580,36 +564,27 @@
       document.getElementById("engineBadge").textContent = appState.engine_mode;
       const owner = appState.voice_settings.owner_name || "Raju Ustaad";
       const locked = appState.voice_settings.voiceprint_locked === "true" ? "LOCKED" : "OPEN";
-      document.getElementById("ownerStatus").textContent = `Voiceprint: ${owner} (${locked}) · Saved Accents: ${appState.accent_profile.length}`;
+      document.getElementById("ownerStatus").textContent = `Voiceprint: ${owner} (${locked}) · Saved Accents/Commands: ${appState.accent_profile.length}`;
 
       document.getElementById("inventoryBody").innerHTML = appState.sellable_inventory.map((it) => `
         <tr><td><strong>${esc(it.name)}</strong></td><td><span class="badge blue">${esc(it.category)}</span></td><td>${it.stock_qty}</td><td>${rs(it.unit_cost)}</td></tr>
       `).join("");
-
       document.getElementById("toolsBody").innerHTML = appState.working_shop_tools.map((t) => `
         <tr><td><strong>${esc(t.tool_name)}</strong></td><td class="neg">-${rs(t.expense_cost)}</td><td style="color:var(--muted);">${esc(t.purchased_at.slice(0,10))}</td></tr>
       `).join("");
-
       document.getElementById("jobsList").innerHTML = appState.job_cards.map((card) => {
         const itemsHtml = card.items.length ? card.items.map((it) => {
           const loss = it.piece_margin < 0;
           const b = loss ? `<span class="badge red">-${rs(Math.abs(it.piece_margin))} PIECE LOSS</span>` : `<span class="badge">+${rs(it.piece_margin)} Profit</span>`;
           return `<div class="job-item"><span>${it.qty}x ${esc(it.item_name)} <small style="color:var(--muted);">(Cost ${rs(it.unit_cost)} → ${rs(it.selling_price)})</small></span>${b}</div>`;
         }).join("") : `<div style="font-size:12px;color:var(--muted);">No parts added yet.</div>`;
-        return `
-          <div class="job-card ${card.status}">
-            <div class="job-top"><div><strong>${esc(card.customer_name)}</strong> · <span style="color:#fbbf24;">${esc(card.bike_number)}</span></div><span class="badge ${card.status==="open"?"amber":""}">${card.status.toUpperCase()}</span></div>
-            ${itemsHtml}
-            <div class="job-item" style="font-weight:700;color:#fff;margin-top:4px;"><span>Labor: ${rs(card.labor_charge)}</span><span>Total: ${rs(card.total_bill)}</span></div>
-          </div>`;
+        return `<div class="job-card ${card.status}"><div class="job-top"><div><strong>${esc(card.customer_name)}</strong> · <span style="color:#fbbf24;">${esc(card.bike_number)}</span></div><span class="badge ${card.status==="open"?"amber":""}">${card.status.toUpperCase()}</span></div>${itemsHtml}<div class="job-item" style="font-weight:700;color:#fff;margin-top:4px;"><span>Labor: ${rs(card.labor_charge)}</span><span>Total: ${rs(card.total_bill)}</span></div></div>`;
       }).join("");
-
       document.getElementById("vendorsBody").innerHTML = appState.vendor_logs.map((v) => `
         <tr><td><strong>${esc(v.vendor_name)}</strong></td><td>${esc(v.item_name)}</td><td>${v.qty}</td><td>${rs(v.unit_cost)}</td><td><strong>${rs(v.total_paid)}</strong></td></tr>
       `).join("");
 
-      renderAnalytics();
-      renderAccentList();
+      renderAnalytics(); renderAccentList();
     }
 
     function renderAnalytics() {
@@ -617,15 +592,7 @@
       const box = document.getElementById("analyticsContent"), a = appState.analytics;
       if (activeTab === "day" || activeTab === "month") {
         const d = a[activeTab], cls = d.net_profit >= 0 ? "pos" : "neg";
-        box.innerHTML = `
-          <div class="kpi-grid">
-            <div class="kpi"><div class="kpi-label">Gross Sales</div><div class="kpi-val">${rs(d.gross_sales)}</div></div>
-            <div class="kpi"><div class="kpi-label">Piece Profit</div><div class="kpi-val pos">+${rs(d.piece_profit)}</div></div>
-            <div class="kpi"><div class="kpi-label">Piece Loss</div><div class="kpi-val neg">-${rs(d.piece_loss)}</div></div>
-            <div class="kpi"><div class="kpi-label">Labor Earned</div><div class="kpi-val pos">+${rs(d.labor_earned)}</div></div>
-            <div class="kpi"><div class="kpi-label">Shop Tool Costs</div><div class="kpi-val warn">-${rs(d.tool_expenses)}</div></div>
-            <div class="kpi"><div class="kpi-label">Net ${activeTab==="day"?"Daily":"30-Day"} Balance</div><div class="kpi-val ${cls}">${d.net_profit>=0?"+":"-"}${rs(Math.abs(d.net_profit))}</div></div>
-          </div>`;
+        box.innerHTML = `<div class="kpi-grid"><div class="kpi"><div class="kpi-label">Gross Sales</div><div class="kpi-val">${rs(d.gross_sales)}</div></div><div class="kpi"><div class="kpi-label">Piece Profit</div><div class="kpi-val pos">+${rs(d.piece_profit)}</div></div><div class="kpi"><div class="kpi-label">Piece Loss</div><div class="kpi-val neg">-${rs(d.piece_loss)}</div></div><div class="kpi"><div class="kpi-label">Labor Earned</div><div class="kpi-val pos">+${rs(d.labor_earned)}</div></div><div class="kpi"><div class="kpi-label">Shop Tool Costs</div><div class="kpi-val warn">-${rs(d.tool_expenses)}</div></div><div class="kpi"><div class="kpi-label">Net ${activeTab==="day"?"Daily":"30-Day"} Balance</div><div class="kpi-val ${cls}">${d.net_profit>=0?"+":"-"}${rs(Math.abs(d.net_profit))}</div></div></div>`;
       } else if (activeTab === "people") {
         box.innerHTML = `<div class="person-grid">${a.people.map((p) => {
           const isC = p.role === "Customer";
@@ -650,7 +617,7 @@
     function renderAccentList() {
       if (!appState) return;
       document.getElementById("accentList").innerHTML = appState.accent_profile.map((ac) => `
-        <div class="accent-item"><span>"<strong>${esc(ac.spoken_phrase)}</strong>" → ${esc(ac.mapped_canonical)} <span class="badge ${ac.target_type==="tool"?"amber":"blue"}">${esc(ac.target_type)}</span></span><button class="btn danger" style="padding:3px 8px;font-size:11px;" onclick="deleteAccent(${ac.id})">Delete</button></div>
+        <div class="accent-item"><span>"<strong>${esc(ac.spoken_phrase)}</strong>" → ${esc(ac.mapped_canonical)} <span class="badge ${ac.target_type==="tool"?"amber":ac.target_type==="command"?"":"blue"}">${esc(ac.target_type)}</span></span><button class="btn danger" style="padding:3px 8px;font-size:11px;" onclick="deleteAccent(${ac.id})">Delete</button></div>
       `).join("");
     }
 
@@ -664,10 +631,7 @@
       appState = data.state; renderAll(); speakText(data.spoken_reply);
     }
 
-    async function deleteAccent(id) {
-      const data = await safeFetch(`/api/accent/${id}`, { method:"DELETE" });
-      appState = data.state; renderAll();
-    }
+    async function deleteAccent(id) { const data = await safeFetch(`/api/accent/${id}`, { method:"DELETE" }); appState = data.state; renderAll(); }
 
     async function saveVoiceProfile() {
       const owner_name = document.getElementById("ownerNameInput").value.trim();
@@ -692,18 +656,14 @@
 
     async function resetDemo() {
       const data = await safeFetch("/api/reset", { method:"POST" });
-      appState = data.state; renderAll();
+      teachContext = null; appState = data.state; renderAll();
       setReply(data.spoken_reply, [{ type:"info", text:"Demo database reset." }]);
       speakText(data.spoken_reply);
     }
 
     async function init() {
-      try {
-        appState = await safeFetch("/api/state");
-        renderAll();
-      } catch (err) {
-        setReply("Loading error: " + err.message, [{ type:"danger", text:err.message }]);
-      }
+      try { appState = await safeFetch("/api/state"); renderAll(); }
+      catch (err) { setReply("Loading error: " + err.message, [{ type:"danger", text:err.message }]); }
     }
     init();
   </script>
