@@ -12,8 +12,9 @@ DEFAULT_DB_PATH = os.getenv(
 
 def get_conn() -> sqlite3.Connection:
     Path(DEFAULT_DB_PATH).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DEFAULT_DB_PATH)
+    conn = sqlite3.connect(DEFAULT_DB_PATH, timeout=15.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
     return conn
 
 
@@ -109,7 +110,6 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
     five_days_ago = (now - timedelta(days=5)).isoformat(timespec="seconds")
     ten_days_ago = (now - timedelta(days=10)).isoformat(timespec="seconds")
 
-    # 1. Sellable Inventory (Cost of Goods Sold)
     inventory_rows = [
         ("Motul Engine Oil", "Engine Oils", 10, 300.0),
         ("Castrol Oil", "Engine Oils", 8, 280.0),
@@ -124,13 +124,11 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
         inventory_rows,
     )
 
-    # 2. Working Shop Tools (Non-Sellable Capital Expenses)
     cur.execute(
         "INSERT INTO working_shop_tools (tool_name, expense_cost, purchased_at) VALUES (?, ?, ?)",
         ("Hydraulic Air Jack", 2400.0, ten_days_ago),
     )
 
-    # 3. Customers (Includes two 'Ramesh' profiles for duplicate-name clarification demo)
     customers = [
         ("Ramesh", "Pulsar 4412", "+91-9876543210"),
         ("Ramesh", "Splendor 8810", "+91-9811122334"),
@@ -142,7 +140,6 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
         customers,
     )
 
-    # 4. Prior 30-Day Completed Jobs (powers Monthly Profit & Ramesh Lifetime Profit)
     cur.execute(
         """
         INSERT INTO job_cards (customer_id, customer_name, bike_number, status, labor_charge, total_bill, created_at)
@@ -182,7 +179,6 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
         (suresh_old_job, ten_days_ago),
     )
 
-    # 5. B2B Vendor Purchase Log
     cur.execute(
         """
         INSERT INTO vendor_logs (vendor_name, item_name, qty, unit_cost, total_paid, created_at)
@@ -191,7 +187,6 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
         (ten_days_ago,),
     )
 
-    # 6. Saved Voice & Accent Dictionary
     accents = [
         ("motal mobil", "Motul Engine Oil", "inventory"),
         ("motul oil", "Motul Engine Oil", "inventory"),
@@ -215,7 +210,6 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
         accents,
     )
 
-    # 7. Owner Voiceprint Settings
     cur.executemany(
         "INSERT INTO voice_settings (key, value) VALUES (?, ?)",
         [
@@ -237,7 +231,6 @@ def get_full_state(person_filter: Optional[str] = None) -> Dict[str, Any]:
     accents = [dict(r) for r in cur.execute("SELECT * FROM accent_profile ORDER BY id DESC")]
     settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM voice_settings")}
 
-    # Separate clean queries instead of complex SQL JOINs
     raw_cards = [dict(r) for r in cur.execute("SELECT * FROM job_cards ORDER BY id DESC")]
     all_items = [dict(r) for r in cur.execute("SELECT * FROM job_items ORDER BY id ASC")]
 
@@ -306,12 +299,12 @@ def compute_analytics(
             "net_profit": round(net_profit, 2),
         }
 
-    # Single-person profit & vendor ledger
+    # Separate keys for customers vs. vendors so matching names never collide
     people_summary: Dict[str, Dict[str, Any]] = {}
     for card in cards:
         cname = card["customer_name"]
         entry = people_summary.setdefault(
-            cname,
+            f"customer:{cname.lower()}",
             {"name": cname, "role": "Customer", "visits": 0, "total_billed": 0.0, "net_profit": 0.0},
         )
         entry["visits"] += 1
@@ -321,7 +314,7 @@ def compute_analytics(
     for v in vendor_logs:
         vname = v["vendor_name"]
         entry = people_summary.setdefault(
-            vname,
+            f"vendor:{vname.lower()}",
             {"name": vname, "role": "B2B Vendor", "orders": 0, "total_purchased": 0.0},
         )
         entry["orders"] += 1
@@ -343,8 +336,8 @@ def compute_analytics(
 
     selected_person = None
     if person_filter:
-        for k, v in people_summary.items():
-            if person_filter.lower() in k.lower():
+        for v in people_summary.values():
+            if person_filter.lower() in v["name"].lower():
                 selected_person = v
                 break
 
@@ -354,4 +347,4 @@ def compute_analytics(
         "people": list(people_summary.values()),
         "selected_person": selected_person,
         "piece_audit": piece_audit,
-}
+    }
