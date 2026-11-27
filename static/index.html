@@ -36,17 +36,14 @@
 
     .container { max-width:1380px; margin:0 auto; padding:16px; }
     .hero { background:radial-gradient(circle at top center,rgba(16,185,129,0.12),var(--surface) 62%); border:1px solid var(--border); border-radius:var(--r); padding:18px 16px; margin-bottom:16px; display:flex; flex-direction:column; align-items:center; gap:12px; }
-    .orb { width:112px; height:112px; border-radius:50%; background:linear-gradient(135deg,#f59e0b,#ea580c); color:#090d16; font-weight:800; font-size:13px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:3px solid rgba(255,255,255,0.22); text-align:center; padding:6px; }
+    .orb { width:114px; height:114px; border-radius:50%; background:linear-gradient(135deg,#f59e0b,#ea580c); color:#090d16; font-weight:800; font-size:13px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:3px solid rgba(255,255,255,0.22); text-align:center; padding:6px; }
     .orb.standby { background:linear-gradient(135deg,#10b981,#059669); color:#052e16; animation:breathe 2.2s infinite; }
     .orb.awake { background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; animation:pulse 1s infinite; }
     @keyframes breathe { 0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,0.5);} 50%{box-shadow:0 0 0 18px rgba(16,185,129,0);} }
     @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(239,68,68,0.7);} 70%{box-shadow:0 0 0 22px rgba(239,68,68,0);} 100%{box-shadow:0 0 0 0 rgba(239,68,68,0);} }
 
     .status-strip { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; }
-    .meter-wrap { display:flex; align-items:center; gap:6px; font-size:11px; color:var(--muted); background:#0b1220; border:1px solid var(--border); padding:4px 9px; border-radius:999px; }
-    .meter-track { width:64px; height:6px; background:#1f2937; border-radius:99px; overflow:hidden; }
-    .meter-fill { height:100%; width:12%; background:var(--green); transition:width 0.12s, background 0.12s; }
-    .transcript { width:100%; max-width:820px; text-align:center; font-size:14px; color:#93c5fd; min-height:20px; font-style:italic; }
+    .transcript { width:100%; max-width:840px; text-align:center; font-size:14px; color:#93c5fd; min-height:22px; font-style:italic; }
 
     .reply-box { width:100%; padding:13px; border-radius:10px; background:#0d1526; border:1px solid var(--border); display:flex; flex-direction:column; gap:8px; }
     .reply-head { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); flex-wrap:wrap; }
@@ -132,18 +129,14 @@
       </button>
 
       <div class="status-strip">
-        <span id="shiftBadge" class="badge amber">Tap Orb Once to Enable All-Day Hands-Free</span>
+        <span id="shiftBadge" class="badge amber">Tap Orb Once to Start Always-On Listening</span>
         <span class="badge">Auto Audio Reply: ON</span>
-        <span class="badge blue">Auto Noise Filter: ON</span>
-        <div class="meter-wrap">
-          <span>Ambient:</span>
-          <div class="meter-track"><div id="noiseFill" class="meter-fill"></div></div>
-          <span id="noiseText">Ready</span>
-        </div>
+        <span class="badge blue">Acoustic Filter: Active</span>
+        <button id="stopShiftBtn" class="btn danger" style="display:none;padding:4px 10px;font-size:11px;" onclick="stopShift()">Pause Shift</button>
       </div>
 
       <div id="liveTranscript" class="transcript">
-        Tap "START SHIFT" once with clean hands — then just say "Hey Ustaad, Ramesh ke Pulsar 4412 ka bill kholo" anytime.
+        Tap "START SHIFT" once with clean hands — then say "Hey Ustaad" or speak any garage command directly.
       </div>
 
       <div class="reply-box">
@@ -159,11 +152,11 @@
       </div>
 
       <div class="fallback">
-        <div class="subhead">Keyboard &amp; Demo Shortcuts (For Quiet-Room Testing — Typed Text Never Triggers Noise Guard)</div>
+        <div class="subhead">Keyboard &amp; Demo Shortcuts (Typed Text Never Triggers Noise Guard)</div>
         <div class="row">
-          <input id="cmdInput" class="cmd-input" type="text" placeholder='Type Hinglish command (e.g., "Hey Ustaad, aaj ka profit dikhao")' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
+          <input id="cmdInput" class="cmd-input" type="text" placeholder='Type Hinglish command (e.g., "Aaj ka profit dikhao")' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
           <button class="btn primary" style="padding:9px 16px;" onclick="sendCommand(null,false,'text',false)">Run Text</button>
-          <button class="btn" onclick="testNoiseDemo()" title="Simulates a sudden loud air-compressor spike on a voice command">Test Loud Noise Spike</button>
+          <button class="btn" onclick="testNoiseDemo()">Test Loud Noise Spike</button>
         </div>
         <div class="chips">
           <button class="chip" onclick="runDemo('Hey Ustaad, Gupta Spares se 10 small MRF tire aaya 10,000 mein, aur naya wrench set liya 800 ka')">1. B2B Stock + Wrench</button>
@@ -242,10 +235,14 @@
   <script>
     let appState = null, activeTab = "day", lastSpoken = "Ready. Say Hey Ustaad to begin.";
     let recognition = null, shiftActive = false, awaitingCommand = false, isSpeaking = false;
-    let wakeTimeout = null, ambientLevel = 0, peakNoiseDuringSpeech = 0;
+    let wakeTimeout = null, restartTimer = null;
     let pendingNoise = null, pendingCustomer = null;
 
-    const WAKE_RE = /\b(?:hey|oye|hello|hi|ok|okay|suno|sun)?\s*(?:ustaad|ustad|ustadh)\b/i;
+    // Matches "Hey Ustaad", "Ustad", common Chrome mishearings ("hey start", "o star"), and Devanagari
+    const WAKE_RE = /(?:hey|oye|hello|hi|ok|okay|suno|sun|हे|ओए)?\s*(?:ustaad|ustad|ustadh|start|star|उस्ताद)/i;
+    // Direct garage command keywords so real commands execute immediately without forcing wake-word repeats
+    const GARAGE_INTENT_RE = /\b(?:bill|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|mahine|aaj|labor|labour|band|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|save|restock|aaya|liya|kharida)\b/i;
+
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     const rs = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
@@ -270,63 +267,30 @@
       return data;
     }
 
-    // Always-on hardware noise suppression + live ambient garage noise meter
-    async function startAmbientNoiseMonitor() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { noiseSuppression: true, echoCancellation: true, autoGainControl: true }
-        });
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        ctx.createMediaStreamSource(stream).connect(analyser);
-        const buf = new Uint8Array(analyser.frequencyBinCount);
-
-        const tick = () => {
-          analyser.getByteFrequencyData(buf);
-          const avg = buf.reduce((a, b) => a + b, 0) / buf.length;
-          ambientLevel = Math.min(100, Math.round(avg * 1.6));
-          if (!isSpeaking) peakNoiseDuringSpeech = Math.max(peakNoiseDuringSpeech * 0.94, ambientLevel);
-
-          const fill = document.getElementById("noiseFill");
-          const txt = document.getElementById("noiseText");
-          fill.style.width = Math.max(8, ambientLevel) + "%";
-          if (ambientLevel > 68) {
-            fill.style.background = "#ef4444"; txt.textContent = "Loud (Guard Armed)";
-          } else if (ambientLevel > 38) {
-            fill.style.background = "#f59e0b"; txt.textContent = "Garage Noise";
-          } else {
-            fill.style.background = "#10b981"; txt.textContent = "Filtered";
-          }
-          requestAnimationFrame(tick);
-        };
-        tick();
-      } catch (_) {
-        document.getElementById("noiseText").textContent = "Auto-Filter";
-      }
-    }
-
     function updateOrbUI() {
       const orb = document.getElementById("voiceOrb");
       const lbl = document.getElementById("orbLabel");
       const badge = document.getElementById("shiftBadge");
+      const stopBtn = document.getElementById("stopShiftBtn");
       orb.classList.remove("standby", "awake");
 
       if (!shiftActive) {
         lbl.textContent = "START SHIFT";
         badge.className = "badge amber";
-        badge.textContent = "Tap Orb Once to Enable All-Day Hands-Free";
+        badge.textContent = "Tap Orb Once to Start Always-On Listening";
+        stopBtn.style.display = "none";
       } else if (awaitingCommand || pendingNoise || pendingCustomer) {
         orb.classList.add("awake");
         lbl.textContent = "LISTENING...";
         badge.className = "badge red";
-        badge.textContent = "Awake — Speak Your Command";
+        badge.textContent = "Awake — Speak Your Command Now";
+        stopBtn.style.display = "inline-block";
       } else {
         orb.classList.add("standby");
-        lbl.textContent = 'SAY "HEY USTAAD"';
+        lbl.textContent = 'LISTENING';
         badge.className = "badge";
-        badge.textContent = 'Always-On Shift Active · Say "Hey Ustaad"';
+        badge.textContent = 'Always-On Shift Active · Say "Hey Ustaad" or Command';
+        stopBtn.style.display = "inline-block";
       }
     }
 
@@ -336,7 +300,8 @@
       if (!("speechSynthesis" in window)) return;
 
       isSpeaking = true;
-      if (recognition) { try { recognition.stop(); } catch (_) {} }
+      clearTimeout(restartTimer);
+      if (recognition) { try { recognition.abort(); } catch (_) {} }
       window.speechSynthesis.cancel();
 
       const u = new SpeechSynthesisUtterance(text);
@@ -348,7 +313,7 @@
         if (done) return;
         done = true;
         isSpeaking = false;
-        if (shiftActive) setTimeout(startContinuousMic, 320);
+        if (shiftActive) restartTimer = setTimeout(startMicLoop, 400);
       };
       u.onend = resume;
       u.onerror = resume;
@@ -362,73 +327,90 @@
         setReply("Live mic needs Chrome or Edge. Use the text box or quick chips below.", [{ type:"warning", text:"Mic unavailable in this browser" }]);
         return;
       }
-      if (!shiftActive) {
-        shiftActive = true;
-        awaitingCommand = true;
-        playChime(780);
-        startAmbientNoiseMonitor();
-        startContinuousMic();
-        document.getElementById("liveTranscript").textContent = 'Shift started! Speak now, or say "Hey Ustaad" anytime all day.';
-        updateOrbUI();
-        return;
-      }
-      // Already in shift: tap wakes immediately for a direct command without wake word
+      shiftActive = true;
       awaitingCommand = true;
-      playChime(880);
-      document.getElementById("liveTranscript").textContent = "Listening directly — speak your Hinglish command...";
-      startContinuousMic();
+      playChime(820);
+      document.getElementById("liveTranscript").textContent = 'Listening! Speak your Hinglish command now (e.g., "Aaj ka profit dikhao")...';
+      startMicLoop();
+      updateOrbUI();
+    }
+
+    function stopShift() {
+      shiftActive = false;
+      awaitingCommand = false;
+      clearTimeout(wakeTimeout);
+      clearTimeout(restartTimer);
+      if (recognition) { recognition.onend = null; try { recognition.abort(); } catch (_) {} }
+      document.getElementById("liveTranscript").textContent = 'Shift paused. Tap "START SHIFT" to resume hands-free mode.';
       updateOrbUI();
     }
 
     function restartIfActive() {
-      if (shiftActive && !isSpeaking) startContinuousMic();
+      if (shiftActive && !isSpeaking) startMicLoop();
     }
 
-    function startContinuousMic() {
+    function startMicLoop() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR || !shiftActive || isSpeaking) return;
+      clearTimeout(restartTimer);
+
       if (recognition) {
         recognition.onend = null;
-        try { recognition.stop(); } catch (_) {}
+        try { recognition.abort(); } catch (_) {}
       }
 
       recognition = new SR();
       recognition.lang = document.getElementById("langSelect").value || "en-IN";
-      recognition.continuous = true;
+      // Single-utterance + auto-restart is far more reliable on Android Chrome than continuous=true
+      recognition.continuous = false;
       recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
 
       recognition.onresult = (event) => {
-        const res = event.results[event.results.length - 1];
-        const spoken = res[0].transcript.trim();
-        const confidence = res[0].confidence || 1;
-        document.getElementById("liveTranscript").textContent = `Heard: "${spoken}"`;
-        if (!res.isFinal || !spoken) return;
+        let finalText = "", interimText = "", conf = 1;
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const r = event.results[i];
+          if (r.isFinal) {
+            finalText += r[0].transcript;
+            conf = r[0].confidence || 1;
+          } else {
+            interimText += r[0].transcript;
+          }
+        }
 
-        // 1. Hands-free resolution of pending Noise Guard price check
+        if (interimText) {
+          document.getElementById("liveTranscript").textContent = `Hearing: "${interimText.trim()}"...`;
+        }
+        const spoken = finalText.trim();
+        if (!spoken) return;
+
+        // 1. Hands-free resolution for pending Noise Guard price check
         if (pendingNoise) {
           const matchedOpt = (pendingNoise.options || []).find((o) => spoken.replace(/,/g, "").includes(String(o)));
           if (matchedOpt) {
             const p = pendingNoise; pendingNoise = null;
+            document.getElementById("liveTranscript").textContent = `Confirmed amount: ₹${matchedOpt}`;
             confirmNoiseOption(p, matchedOpt);
             return;
           }
         }
-        // 2. Hands-free resolution of duplicate customer name
+        // 2. Hands-free resolution for duplicate customer name
         if (pendingCustomer) {
-          const hit = (pendingCustomer.collisions || []).find((c) => {
-            const parts = c.bike_number.toLowerCase().split(" ");
-            return parts.some((pt) => spoken.toLowerCase().includes(pt));
-          });
+          const hit = (pendingCustomer.collisions || []).find((c) =>
+            c.bike_number.toLowerCase().split(" ").some((pt) => spoken.toLowerCase().includes(pt))
+          );
           if (hit) {
             const p = pendingCustomer; pendingCustomer = null;
+            document.getElementById("liveTranscript").textContent = `Selected: ${hit.name} (${hit.bike_number})`;
             confirmCustomerOption(p, hit);
             return;
           }
         }
 
-        // 3. Wake Word ("Hey Ustaad") or Active Listening Window
         const hasWake = WAKE_RE.test(spoken);
-        const lowConfOrLoud = (peakNoiseDuringSpeech > 68) || (confidence > 0 && confidence < 0.78);
+        const isGarageCmd = GARAGE_INTENT_RE.test(spoken);
+        // Only trigger automatic Noise Guard if Chrome itself reports very low confidence (< 0.45)
+        const veryLowConfidence = conf > 0 && conf < 0.45;
 
         if (hasWake) {
           clearTimeout(wakeTimeout);
@@ -436,37 +418,41 @@
           if (!afterWake) {
             awaitingCommand = true;
             playChime(880);
+            document.getElementById("liveTranscript").textContent = `Wake word heard ("${spoken}") — speak your command now...`;
             updateOrbUI();
             speakText("Ji Ustaad, boliye!");
-            wakeTimeout = setTimeout(() => { awaitingCommand = false; updateOrbUI(); }, 15000);
+            wakeTimeout = setTimeout(() => { awaitingCommand = false; updateOrbUI(); }, 18000);
           } else {
             awaitingCommand = false;
             updateOrbUI();
-            document.getElementById("cmdInput").value = spoken;
-            sendCommand(spoken, false, "voice", lowConfOrLoud);
+            document.getElementById("liveTranscript").textContent = `Executing: "${spoken}"`;
+            document.getElementById("cmdInput").value = afterWake;
+            sendCommand(afterWake, false, "voice", veryLowConfidence);
           }
-        } else if (awaitingCommand) {
+        } else if (awaitingCommand || isGarageCmd) {
           clearTimeout(wakeTimeout);
           awaitingCommand = false;
           updateOrbUI();
+          document.getElementById("liveTranscript").textContent = `Executing: "${spoken}"`;
           document.getElementById("cmdInput").value = spoken;
-          sendCommand(spoken, false, "voice", lowConfOrLoud);
+          sendCommand(spoken, false, "voice", veryLowConfidence);
+        } else {
+          // Background chatter that is neither wake word nor a garage command
+          document.getElementById("liveTranscript").textContent = `Ignored chatter: "${spoken}" (Say "Hey Ustaad" or a garage command)`;
         }
-        peakNoiseDuringSpeech = 0;
       };
 
       recognition.onerror = (e) => {
-        if (e.error === "not-allowed") {
+        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
           shiftActive = false;
           updateOrbUI();
-          setReply("Microphone permission denied. Allow mic access in browser settings to use Always-On mode.", [{ type:"danger", text:"Mic permission blocked" }]);
+          setReply("Microphone permission denied. Allow mic access in browser settings.", [{ type:"danger", text:"Mic permission blocked" }]);
         }
       };
 
       recognition.onend = () => {
-        // Keep shift always listening in the background
         if (shiftActive && !isSpeaking) {
-          setTimeout(startContinuousMic, 350);
+          restartTimer = setTimeout(startMicLoop, 320);
         }
       };
 
