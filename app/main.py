@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,12 +17,11 @@ STATIC_DIR = BASE_DIR / "static"
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Initialize and seed the SQLite database automatically when the server boots
     init_db(force_reset=False)
     yield
 
 
-app = FastAPI(title="UstaadVoice API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="UstaadVoice API", version="1.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -35,10 +34,20 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
+@app.exception_handler(Exception)
+async def global_json_exception_handler(_: Request, exc: Exception):
+    # Guarantee JSON responses instead of plain-text "Internal Server Error"
+    return JSONResponse(
+        status_code=500,
+        content={"status": "error", "detail": f"{type(exc).__name__}: {exc}"},
+    )
+
+
 class VoiceCommandRequest(BaseModel):
     text: str
     simulate_noise: bool = False
     noise_confirmed: bool = False
+    input_mode: str = "voice"
 
 
 class AccentRequest(BaseModel):
@@ -64,7 +73,6 @@ def serve_home():
 
 @app.get("/manifest.json")
 def serve_pwa_manifest():
-    # Enables "Add to Home Screen" / "Install App" on Android, Windows, macOS, and Linux
     return JSONResponse(
         {
             "name": "UstaadVoice — Garage Voice Assistant",
@@ -96,6 +104,7 @@ def handle_voice_command(payload: VoiceCommandRequest):
         raw_text=payload.text,
         simulate_noise=payload.simulate_noise,
         noise_confirmed=payload.noise_confirmed,
+        input_mode=payload.input_mode,
     )
 
 
@@ -106,12 +115,14 @@ def add_accent_mapping(payload: AccentRequest):
     if not phrase or not canonical:
         raise HTTPException(status_code=400, detail="Both spoken phrase and mapped item are required.")
     conn = get_conn()
-    conn.execute(
-        "INSERT OR REPLACE INTO accent_profile (spoken_phrase, mapped_canonical, target_type) VALUES (?, ?, ?)",
-        (phrase, canonical, payload.target_type),
-    )
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute(
+            "INSERT OR REPLACE INTO accent_profile (spoken_phrase, mapped_canonical, target_type) VALUES (?, ?, ?)",
+            (phrase, canonical, payload.target_type),
+        )
+        conn.commit()
+    finally:
+        conn.close()
     return {
         "status": "ok",
         "spoken_reply": f"Saved '{phrase}' as {canonical} in your accent profile.",
@@ -122,25 +133,29 @@ def add_accent_mapping(payload: AccentRequest):
 @app.delete("/api/accent/{accent_id}")
 def delete_accent_mapping(accent_id: int):
     conn = get_conn()
-    conn.execute("DELETE FROM accent_profile WHERE id = ?", (accent_id,))
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute("DELETE FROM accent_profile WHERE id = ?", (accent_id,))
+        conn.commit()
+    finally:
+        conn.close()
     return {"status": "ok", "state": get_full_state()}
 
 
 @app.post("/api/profile/voiceprint")
 def update_voiceprint(payload: VoiceProfileRequest):
     conn = get_conn()
-    conn.execute(
-        "INSERT OR REPLACE INTO voice_settings (key, value) VALUES ('owner_name', ?)",
-        (payload.owner_name.strip() or "Raju Ustaad",),
-    )
-    conn.execute(
-        "INSERT OR REPLACE INTO voice_settings (key, value) VALUES ('voiceprint_locked', ?)",
-        ("true" if payload.voiceprint_locked else "false",),
-    )
-    conn.commit()
-    conn.close()
+    try:
+        conn.execute(
+            "INSERT OR REPLACE INTO voice_settings (key, value) VALUES ('owner_name', ?)",
+            (payload.owner_name.strip() or "Raju Ustaad",),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO voice_settings (key, value) VALUES ('voiceprint_locked', ?)",
+            ("true" if payload.voiceprint_locked else "false",),
+        )
+        conn.commit()
+    finally:
+        conn.close()
     return {
         "status": "ok",
         "spoken_reply": f"Voiceprint profile updated for {payload.owner_name}.",
@@ -155,4 +170,4 @@ def reset_demo_database():
         "status": "ok",
         "spoken_reply": "Demo garage database reset to initial state.",
         "state": get_full_state(),
-  }
+    }
