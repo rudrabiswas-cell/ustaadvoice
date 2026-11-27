@@ -11,13 +11,94 @@ HINDI_NUMBERS = {
     "nau": "9", "das": "10", "bees": "20", "pachaas": "50",
 }
 
+DEVANAGARI_MAP = {
+    "बंद कर दो": "band karo",
+    "बन कर दो": "band karo",
+    "बंद करो": "band karo",
+    "बंद": "band",
+    "खाता": "bill",
+    "खाते": "bill",
+    "शिफ्ट": "shift",
+    "सिफ्ट": "shift",
+    "कुछ नया": "kuch naya",
+    "नया": "naya",
+    "सीखिए": "sikhiye",
+    "सीखो": "sikho",
+    "सिखाओ": "sikhao",
+    "रिकॉर्ड": "record",
+    "हाँ": "haan",
+    "हां": "haan",
+    "नहीं": "nahi",
+    "छोड़ो": "chhodo",
+    "आज का": "aaj ka",
+    "आज": "aaj",
+    "महीने का": "mahine",
+    "महीने": "mahine",
+    "हिसाब": "hisaab",
+    "दिखाओ": "dikhao",
+    "बताओ": "batao",
+    "प्रॉफिट": "profit",
+    "मुनाफा": "profit",
+    "लॉस": "loss",
+    "नुकसान": "loss",
+    "रमेश": "ramesh",
+    "सुरेश": "suresh",
+    "विक्रम": "vikram",
+    "गुप्ता": "gupta",
+    "पलसार": "pulsar",
+    "पल्सर": "pulsar",
+    "स्प्लेंडर": "splendor",
+    "एक्टिवा": "activa",
+    "बुलेट": "bullet",
+    "टायर": "tire",
+    "मोबिल": "mobil",
+    "ऑयल": "oil",
+    "तेल": "oil",
+    "पाना": "pana",
+    "रिंच": "wrench",
+    "लेबर": "labor",
+    "मजदूरी": "labor",
+    "खोलो": "kholo",
+    "लगाओ": "lagao",
+    "डालो": "daalo",
+    "लिखो": "likho",
+    "जोड़ो": "jodo",
+    "आया": "aaya",
+    "लिया": "liya",
+    "खरीदा": "kharida",
+    "रुपये": "rupees",
+    "रुपए": "rupees",
+    "और": "aur",
+    "से": "se",
+    "में": "mein",
+    "का": "ka",
+    "के": "ke",
+    "की": "ki",
+    "एक": "1",
+    "दो": "2",
+    "तीन": "3",
+    "चार": "4",
+    "पांच": "5",
+    "दस": "10",
+}
+
 TOOL_KEYWORDS = [
     "wrench set", "wrench", "pana", "paana", "spanner", "jack",
     "hammer", "hathoda", "compressor", "screwdriver", "pechkas", "plier", "tool",
 ]
 
 WAKE_WORD_RE = re.compile(
-    r"^(?:hey|oye|hello|hi|ok|okay|suno|sun)?\s*(?:ustaad|ustad|ustadh)\b[\s,!.:-]*",
+    r"^(?:hey|oye|hello|hi|ok|okay|suno|sun|हे|ओए)?\s*(?:ustaad|ustad|ustadh|उस्ताद)\b[\s,!.:-]*",
+    re.I,
+)
+TEACH_START_RE = re.compile(
+    r"\b(?:kuch naya|naya command|naya shabd|naya word|sikhiye|sikho|seekho|sikhao|teach me|learn new|record new)\b",
+    re.I,
+)
+YES_RE = re.compile(r"\b(?:haan|han|yes|yeah|yup|ok|okay|kar lo|karlo|record|ji|sahi|theek)\b", re.I)
+NO_RE = re.compile(r"\b(?:na|naa|no|nahi|nahin|cancel|chhodo|mat|rehne do|stop)\b", re.I)
+STOP_SHIFT_RE = re.compile(
+    r"\b(?:shift\s+(?:band|ban|close|stop|pause)|(?:stop|pause)\s+(?:shift|listening)|mic\s+band)\b",
     re.I,
 )
 VENDOR_RE = re.compile(
@@ -29,11 +110,11 @@ ANALYTICS_RE = re.compile(
     re.I,
 )
 CLOSE_RE = re.compile(
-    r"\b(?:band karo|close|finalize|finish|bill banao|receipt|checkout)\b",
+    r"\b(?:band kar do|band karo|ban kar do|bill band|khata band|close|finalize|finish|bill banao|receipt|checkout)\b",
     re.I,
 )
 BILLING_VERBS_RE = re.compile(
-    r"\b(?:bill|lagao|add|becho|charge|daalo|jodo)\b",
+    r"\b(?:bill|lagao|add|becho|charge|daalo|jodo|likho)\b",
     re.I,
 )
 
@@ -45,23 +126,33 @@ def strip_wake_word(text: str) -> Tuple[str, bool]:
     return cleaned, False
 
 
+def _apply_accent_map(text: str, accent_map: Dict[str, Tuple[str, str]]) -> str:
+    if not accent_map:
+        return text
+    pattern = re.compile(
+        "|".join(re.escape(p) for p in sorted(accent_map.keys(), key=len, reverse=True))
+    )
+    return pattern.sub(lambda m: accent_map[m.group(0)][0].lower(), text)
+
+
 def normalize_hinglish(text: str, accent_map: Dict[str, Tuple[str, str]]) -> str:
     cleaned = text.lower().strip()
-    # Remove Indian currency commas inside numbers (e.g., 10,000 -> 10000)
+    # Apply custom saved phrases first (catches exact Devanagari or Hinglish custom commands)
+    cleaned = _apply_accent_map(cleaned, accent_map)
+
+    for hi in sorted(DEVANAGARI_MAP.keys(), key=len, reverse=True):
+        if hi in cleaned:
+            cleaned = cleaned.replace(hi, f" {DEVANAGARI_MAP[hi]} ")
+
+    cleaned = re.sub(r"\b(?:band|ban)\s+kar\s+do\b", "band karo", cleaned)
     cleaned = re.sub(r"(\d),(\d)", r"\1\2", cleaned)
     cleaned = re.sub(r"₹|\brs\.?\b|\brupaye\b|\brupees\b|\brupee\b", " ", cleaned)
 
-    # Convert spoken Hindi number words to digits
     tokens = [HINDI_NUMBERS.get(tok, tok) for tok in cleaned.split()]
     cleaned = " ".join(tokens)
 
-    # Single-pass replacement for saved accents so words are never double-replaced
-    if accent_map:
-        pattern = re.compile(
-            "|".join(re.escape(p) for p in sorted(accent_map.keys(), key=len, reverse=True))
-        )
-        cleaned = pattern.sub(lambda m: accent_map[m.group(0)][0].lower(), cleaned)
-
+    # Apply accent map again after Devanagari translation
+    cleaned = _apply_accent_map(cleaned, accent_map)
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
@@ -84,8 +175,8 @@ def match_inventory_item(
             return row, 1.0
 
     best_item, best_score = None, 0.0
-    words = lower.split()
-    candidates = [lower] + [
+    words = [w for w in lower.split() if len(w) >= 3]
+    candidates = [
         " ".join(words[i : i + n])
         for n in (1, 2, 3)
         for i in range(len(words) - n + 1)
@@ -97,7 +188,7 @@ def match_inventory_item(
             if score > best_score:
                 best_score = score
                 best_item = row
-    return (best_item, best_score) if best_score >= 0.62 else (None, best_score)
+    return (best_item, best_score) if best_score >= 0.76 else (None, best_score)
 
 
 def detect_tool_name(text: str) -> Optional[str]:
@@ -147,22 +238,113 @@ def find_customer(conn, text: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[
     return None, []
 
 
+def _handle_interactive_teach(
+    conn,
+    raw_text: str,
+    normalized: str,
+    inventory_rows: List[Dict[str, Any]],
+    teach_context: Dict[str, Any],
+) -> Dict[str, Any]:
+    step = teach_context.get("step")
+    phrase = (teach_context.get("phrase") or "").strip().lower()
+
+    if NO_RE.search(normalized) and step in ("confirm_record", "ask_phrase", "ask_target"):
+        return {
+            "status": "ok",
+            "intent": "teach_cancelled",
+            "active_panel": "control",
+            "teach_context": None,
+            "spoken_reply": "Theek hai Ustaad, chhod diya. Aage boliye.",
+            "alerts": [{"type": "info", "text": "Voice learning cancelled."}],
+            "state": get_full_state(),
+        }
+
+    # Step A: User replied Yes to "Kya main yeh record kar lun?"
+    if step == "confirm_record":
+        if YES_RE.search(normalized):
+            return {
+                "status": "teach_ask_target",
+                "intent": "teach_ask_target",
+                "active_panel": "accent",
+                "teach_context": {"step": "ask_target", "phrase": phrase},
+                "spoken_reply": (
+                    f"Badhiya! '{phrase}' ka matlab kya hona chahiye? "
+                    "Koi part, tool, ya action boliye—jaise Motul Oil, band karo, ya shift band."
+                ),
+                "alerts": [{"type": "info", "text": f"Recording '{phrase}' — say what it means."}],
+                "state": get_full_state(),
+            }
+        # If they directly spoke the target instead of saying "Haan", save it directly
+        step = "ask_target"
+
+    # Step B: User spoke the new phrase they want UstaadVoice to recognize
+    if step == "ask_phrase":
+        new_phrase = raw_text.strip().lower()
+        return {
+            "status": "teach_ask_target",
+            "intent": "teach_ask_target",
+            "active_panel": "accent",
+            "teach_context": {"step": "ask_target", "phrase": new_phrase},
+            "spoken_reply": (
+                f"Theek hai, maine '{new_phrase}' suna. "
+                "Ab boliye iska matlab kya hona chahiye? Jaise Motul Oil, Small MRF Tire, band karo, ya shift band."
+            ),
+            "alerts": [{"type": "info", "text": f"New phrase: '{new_phrase}' — now speak its meaning."}],
+            "state": get_full_state(),
+        }
+
+    # Step C: User spoke the meaning/target -> resolve cleanly and save to SQLite
+    matched_item, _ = match_inventory_item(normalized, inventory_rows)
+    tool_hit = detect_tool_name(normalized)
+
+    if STOP_SHIFT_RE.search(normalized):
+        canonical, target_type = "shift band", "command"
+    elif CLOSE_RE.search(normalized):
+        canonical, target_type = "band karo", "command"
+    elif ANALYTICS_RE.search(normalized):
+        canonical, target_type = "aaj ka profit dikhao", "command"
+    elif matched_item:
+        canonical, target_type = matched_item["name"], "inventory"
+    elif tool_hit:
+        canonical, target_type = tool_hit, "tool"
+    else:
+        canonical, target_type = normalized or raw_text.strip(), "command"
+
+    conn.execute(
+        "INSERT OR REPLACE INTO accent_profile (spoken_phrase, mapped_canonical, target_type) VALUES (?, ?, ?)",
+        (phrase, canonical, target_type),
+    )
+    conn.commit()
+    return {
+        "status": "ok",
+        "intent": "save_accent",
+        "active_panel": "accent",
+        "teach_context": None,
+        "spoken_reply": (
+            f"Shabaash! Seekh liya. Ab jab bhi aap '{phrase}' bolenge, "
+            f"main '{canonical}' samjhunga."
+        ),
+        "alerts": [{"type": "success", "text": f"Learned: '{phrase}' -> {canonical} ({target_type})"}],
+        "state": get_full_state(),
+    }
+
+
 def process_voice_command(
     raw_text: str,
     simulate_noise: bool = False,
     noise_confirmed: bool = False,
     input_mode: str = "voice",
+    teach_context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     init_db(force_reset=False)
     stripped_text, woke = strip_wake_word(raw_text)
 
-    # Pure wake word spoken with no command yet ("Hey Ustaad")
-    if woke and not stripped_text:
+    if woke and not stripped_text and not teach_context:
         return {
             "status": "wake_ack",
             "intent": "wake_ack",
             "active_panel": "control",
-            "spoken_reply": "Ji Ustaad, boliye! Main sun raha hoon. Boliye kya bill ya hisaab karna hai?",
+            "spoken_reply": "Ji Ustaad, boliye! Main sun raha hoon.",
             "alerts": [{"type": "success", "text": "Wake Word Activated: Hey Ustaad"}],
             "state": get_full_state(),
         }
@@ -178,12 +360,46 @@ def process_voice_command(
             dict(r) for r in conn.execute("SELECT * FROM sellable_inventory").fetchall()
         ]
 
-        # 1. Explicit Accent Teaching ("save motal mobil as Motul Engine Oil")
+        # 0A. Continue active interactive voice-learning conversation
+        if teach_context and teach_context.get("step"):
+            return _handle_interactive_teach(
+                conn, command_text, normalized, inventory_rows, teach_context
+            )
+
+        # 0B. User initiates interactive voice learning ("Kuch naya sikho" / "Naya command sikhao")
+        if TEACH_START_RE.search(normalized):
+            return {
+                "status": "teach_ask_phrase",
+                "intent": "teach_ask_phrase",
+                "active_panel": "accent",
+                "teach_context": {"step": "ask_phrase"},
+                "spoken_reply": (
+                    "Ji Ustaad! Naya command ya accent seekhne ke liye taiyaar hoon. "
+                    "Aap kya bolenge? Woh naya shabd ya command boliye."
+                ),
+                "alerts": [{"type": "info", "text": "Interactive Voice Learning: Speak your new phrase."}],
+                "state": get_full_state(),
+            }
+
+        # 0C. Hands-Free Shift Pause ("Shift band kar do" / custom mapped "shift band")
+        if STOP_SHIFT_RE.search(normalized):
+            return {
+                "status": "stop_shift",
+                "intent": "stop_shift",
+                "active_panel": "control",
+                "spoken_reply": "Theek hai Ustaad, shift pause kar di hai. Jab zaroorat ho Start Shift dabaiye.",
+                "alerts": [{"type": "info", "text": "Shift paused by voice command."}],
+                "state": get_full_state(),
+            }
+
+        # 1. One-shot Accent Teaching ("save <phrase> as <target>")
         teach_match = re.search(r"save\s+(.+?)\s+as\s+(.+)", command_text, re.I)
         if teach_match:
             spoken = teach_match.group(1).strip().lower()
             canonical = teach_match.group(2).strip()
-            target_type = "tool" if detect_tool_name(canonical) else "inventory"
+            target_type = "tool" if detect_tool_name(canonical) else (
+                "command" if any(k in canonical.lower() for k in ["band", "profit", "shift", "close"]) else "inventory"
+            )
             conn.execute(
                 "INSERT OR REPLACE INTO accent_profile (spoken_phrase, mapped_canonical, target_type) VALUES (?, ?, ?)",
                 (spoken, canonical, target_type),
@@ -193,12 +409,12 @@ def process_voice_command(
                 "status": "ok",
                 "intent": "save_accent",
                 "active_panel": "accent",
-                "spoken_reply": f"Saved accent mapping: '{spoken}' will now automatically map to {canonical}.",
-                "alerts": [{"type": "success", "text": f"Accent saved: '{spoken}' -> {canonical}"}],
+                "spoken_reply": f"Saved custom mapping: '{spoken}' will now trigger {canonical}.",
+                "alerts": [{"type": "success", "text": f"Saved: '{spoken}' -> {canonical}"}],
                 "state": get_full_state(),
             }
 
-        # 2. Garage Noise Guard (ONLY on voice input when Noise toggle is ON — never on typed text)
+        # 2. Garage Noise Guard (ONLY on voice input when loud/low-confidence — never on text)
         nums = extract_numbers(normalized)
         price_candidates = [n for n in nums if n >= 50 and n not in (4412, 8810, 1904, 7701)]
         if (
@@ -219,7 +435,7 @@ def process_voice_command(
                 "options": [suspected, alt_value],
                 "spoken_reply": (
                     f"Loud garage noise detected. Did you say {suspected} rupees or {alt_value} rupees? "
-                    "Tap or repeat the right amount to confirm."
+                    "Say or tap the right amount to confirm."
                 ),
                 "alerts": [
                     {"type": "warning", "text": f"Noise Guard paused write: verify ₹{suspected} vs ₹{alt_value}"}
@@ -232,6 +448,7 @@ def process_voice_command(
             ANALYTICS_RE.search(normalized)
             and "bill kholo" not in normalized
             and "lagao" not in normalized
+            and "likho" not in normalized
         ):
             person_hit = None
             for row in conn.execute("SELECT name FROM customers").fetchall():
@@ -275,7 +492,7 @@ def process_voice_command(
                 "state": state,
             }
 
-        # 4. Checkout / Close Job Card + WhatsApp UPI Receipt
+        # 4. Checkout / Close Job Card ("4412 ka khata band kar do", "Pulsar 4412 band karo")
         if CLOSE_RE.search(normalized):
             customer, collisions = find_customer(conn, normalized)
             if not customer and len(collisions) > 1:
@@ -287,7 +504,7 @@ def process_voice_command(
                     "collisions": collisions,
                     "original_text": command_text,
                     "spoken_reply": f"I found multiple matching profiles: {names}. Which one should I close?",
-                    "alerts": [{"type": "warning", "text": "Duplicate name — pick the exact bike."}],
+                    "alerts": [{"type": "warning", "text": "Duplicate name — say or tap the exact bike."}],
                     "state": get_full_state(),
                 }
 
@@ -357,6 +574,7 @@ def process_voice_command(
             bool(VENDOR_RE.search(normalized))
             and "bill kholo" not in normalized
             and "lagao" not in normalized
+            and "likho" not in normalized
         )
         if is_b2b:
             clauses = re.split(r"\b(?:aur|and)\b|[,.]", normalized)
@@ -540,6 +758,27 @@ def process_voice_command(
                 )
                 alerts.append({"type": "success", "text": f"+₹{int(margin)} Profit on {item['name']}"})
 
+        # Fallback: Customer + amount with no specific part (e.g., "4412 ke khate mein 200 likho")
+        if not spoken_updates and BILLING_VERBS_RE.search(normalized):
+            charge_nums = [n for n in nums if n > 0 and str(int(n)) not in bike_no]
+            if charge_nums:
+                amt = charge_nums[-1]
+                conn.execute(
+                    """
+                    INSERT INTO job_items (job_card_id, item_name, category, qty, unit_cost, selling_price, piece_margin, created_at)
+                    VALUES (?, 'General Service', 'Service', 1, 0, ?, ?, ?)
+                    """,
+                    (card_id, amt, amt, now_iso),
+                )
+                conn.execute(
+                    "UPDATE job_cards SET total_bill = total_bill + ? WHERE id = ?",
+                    (amt, card_id),
+                )
+                spoken_updates.append(
+                    f"Added {int(amt)} rupees general service charge to {cust_name}'s {bike_no}."
+                )
+                alerts.append({"type": "success", "text": f"+₹{int(amt)} General Service ({bike_no})"})
+
         conn.commit()
         updated_card = conn.execute(
             "SELECT total_bill FROM job_cards WHERE id = ?", (card_id,)
@@ -555,15 +794,17 @@ def process_voice_command(
                     "alerts": [{"type": "info", "text": f"Opened bill: {cust_name} ({bike_no})"}],
                     "state": get_full_state(),
                 }
+            # Proactive Voice-First Learning Offer!
             return {
-                "status": "unrecognized",
-                "intent": "unknown",
+                "status": "teach_confirm_record",
+                "intent": "teach_confirm_record",
                 "active_panel": "accent",
+                "teach_context": {"step": "confirm_record", "phrase": command_text.lower()},
                 "spoken_reply": (
-                    f"I heard '{command_text}', but could not match a part or action. "
-                    "Teach me this accent by saying: Save [phrase] as [Part Name]."
+                    f"Ustaad, maine '{command_text}' suna, par samjha nahi. "
+                    "Kya main isko naye command ya accent ke roop mein record kar lun? Haan ya Naa boliye."
                 ),
-                "alerts": [{"type": "warning", "text": "Unrecognized term — save it in Voice & Accent Memory."}],
+                "alerts": [{"type": "warning", "text": f"Unrecognized: '{command_text}' — Say 'Haan' to teach me!"}],
                 "state": get_full_state(),
             }
 
