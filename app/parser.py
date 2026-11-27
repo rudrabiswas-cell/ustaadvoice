@@ -20,6 +20,7 @@ DEVANAGARI_MAP = {
     "खाते": "bill",
     "शिफ्ट": "shift",
     "सिफ्ट": "shift",
+    "शिव": "shift",
     "कुछ नया": "kuch naya",
     "नया": "naya",
     "सीखिए": "sikhiye",
@@ -87,6 +88,14 @@ TOOL_KEYWORDS = [
     "hammer", "hathoda", "compressor", "screwdriver", "pechkas", "plier", "tool",
 ]
 
+NAME_STOPWORDS = {
+    "aaj", "mahine", "dukaan", "mera", "tera", "uska", "ek", "do", "naya", "new",
+    "bill", "khata", "account", "shift", "shiv", "small", "big", "tractor", "motul",
+    "castrol", "tire", "tyre", "oil", "mobil", "wrench", "pana", "clutch", "brake",
+    "pulsar", "splendor", "activa", "bullet", "apache", "shine", "honda", "bike",
+    "kholo", "open", "start", "band", "karo", "profit", "loss", "hisaab", "for", "ka", "ke", "ki",
+}
+
 WAKE_WORD_RE = re.compile(
     r"^(?:hey|oye|hello|hi|ok|okay|suno|sun|हे|ओए)?\s*(?:ustaad|ustad|ustadh|उस्ताद)\b[\s,!.:-]*",
     re.I,
@@ -98,7 +107,7 @@ TEACH_START_RE = re.compile(
 YES_RE = re.compile(r"\b(?:haan|han|yes|yeah|yup|ok|okay|kar lo|karlo|record|ji|sahi|theek)\b", re.I)
 NO_RE = re.compile(r"\b(?:na|naa|no|nahi|nahin|cancel|chhodo|mat|rehne do|stop)\b", re.I)
 STOP_SHIFT_RE = re.compile(
-    r"\b(?:shift\s+(?:band|ban|close|stop|pause)|(?:stop|pause)\s+(?:shift|listening)|mic\s+band)\b",
+    r"\b(?:(?:shift|shiv|shif|mic)\s+(?:band|ban|close|stop|pause)|(?:stop|pause)\s+(?:shift|listening))\b",
     re.I,
 )
 VENDOR_RE = re.compile(
@@ -114,7 +123,7 @@ CLOSE_RE = re.compile(
     re.I,
 )
 BILLING_VERBS_RE = re.compile(
-    r"\b(?:bill|lagao|add|becho|charge|daalo|jodo|likho)\b",
+    r"\b(?:bill|khata|kholo|lagao|add|becho|charge|daalo|jodo|likho)\b",
     re.I,
 )
 
@@ -137,7 +146,6 @@ def _apply_accent_map(text: str, accent_map: Dict[str, Tuple[str, str]]) -> str:
 
 def normalize_hinglish(text: str, accent_map: Dict[str, Tuple[str, str]]) -> str:
     cleaned = text.lower().strip()
-    # Apply custom saved phrases first (catches exact Devanagari or Hinglish custom commands)
     cleaned = _apply_accent_map(cleaned, accent_map)
 
     for hi in sorted(DEVANAGARI_MAP.keys(), key=len, reverse=True):
@@ -150,8 +158,6 @@ def normalize_hinglish(text: str, accent_map: Dict[str, Tuple[str, str]]) -> str
 
     tokens = [HINDI_NUMBERS.get(tok, tok) for tok in cleaned.split()]
     cleaned = " ".join(tokens)
-
-    # Apply accent map again after Devanagari translation
     cleaned = _apply_accent_map(cleaned, accent_map)
     return re.sub(r"\s+", " ", cleaned).strip()
 
@@ -217,7 +223,23 @@ def extract_bike_number(text: str) -> Optional[str]:
         return f"{match.group(1).title()} {match.group(2)}"
     digits = re.search(r"\b(\d{4})\b", text)
     if digits:
-        return digits.group(1)
+        return f"Bike {digits.group(1)}"
+    return None
+
+
+def extract_new_customer_name(text: str) -> Optional[str]:
+    patterns = [
+        r"\b([a-z]{3,16})\s+(?:ka|ke|ki)\s+(?:naya\s+|new\s+)?(?:bill|khata|account|pulsar|splendor|activa|bullet|apache|shine|honda|bike)\b",
+        r"\b(?:naya|new)\s+(?:bill|khata|customer)\s+(?:kholo\s+|open\s+)?(?:for\s+)?([a-z]{3,16})\b",
+        r"\b(?:open|start)\s+(?:a\s+)?(?:new\s+)?(?:bill|khata)\s+(?:for\s+)?([a-z]{3,16})\b",
+        r"\b(?:bill|khata)\s+kholo\s+([a-z]{3,16})\b",
+    ]
+    for pat in patterns:
+        m = re.search(pat, text, re.I)
+        if m:
+            cand = m.group(1).lower()
+            if cand not in NAME_STOPWORDS:
+                return cand.title()
     return None
 
 
@@ -226,8 +248,11 @@ def find_customer(conn, text: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[
     bike_hint = extract_bike_number(text)
 
     if bike_hint:
+        bike_digits = re.search(r"\d{3,4}", bike_hint)
         for c in customers:
-            if bike_hint.lower() in c["bike_number"].lower():
+            if bike_hint.lower() in c["bike_number"].lower() or (
+                bike_digits and bike_digits.group(0) in c["bike_number"]
+            ):
                 return c, [c]
 
     matches = [c for c in customers if re.search(rf"\b{re.escape(c['name'].lower())}\b", text.lower())]
@@ -236,6 +261,23 @@ def find_customer(conn, text: str) -> Tuple[Optional[Dict[str, Any]], List[Dict[
     if len(matches) > 1:
         return None, matches
     return None, []
+
+
+def create_new_customer(conn, name: str, bike_hint: Optional[str]) -> Dict[str, Any]:
+    count = conn.execute("SELECT COUNT(*) AS cnt FROM customers").fetchone()["cnt"]
+    base_bike = bike_hint or f"Bike #{count + 1}"
+    bike_no = base_bike
+    suffix = 2
+    while conn.execute("SELECT 1 FROM customers WHERE bike_number = ?", (bike_no,)).fetchone():
+        bike_no = f"{base_bike}-{suffix}"
+        suffix += 1
+    conn.execute(
+        "INSERT INTO customers (name, bike_number, phone) VALUES (?, ?, ?)",
+        (name, bike_no, "+91-9000000000"),
+    )
+    cid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+    conn.commit()
+    return {"id": cid, "name": name, "bike_number": bike_no, "phone": "+91-9000000000"}
 
 
 def _handle_interactive_teach(
@@ -259,7 +301,6 @@ def _handle_interactive_teach(
             "state": get_full_state(),
         }
 
-    # Step A: User replied Yes to "Kya main yeh record kar lun?"
     if step == "confirm_record":
         if YES_RE.search(normalized):
             return {
@@ -271,13 +312,11 @@ def _handle_interactive_teach(
                     f"Badhiya! '{phrase}' ka matlab kya hona chahiye? "
                     "Koi part, tool, ya action boliye—jaise Motul Oil, band karo, ya shift band."
                 ),
-                "alerts": [{"type": "info", "text": f"Recording '{phrase}' — say what it means."}],
+                "alerts": [{"type": "info", "text": f"Recording '{phrase}' — speak what it means."}],
                 "state": get_full_state(),
             }
-        # If they directly spoke the target instead of saying "Haan", save it directly
         step = "ask_target"
 
-    # Step B: User spoke the new phrase they want UstaadVoice to recognize
     if step == "ask_phrase":
         new_phrase = raw_text.strip().lower()
         return {
@@ -293,7 +332,6 @@ def _handle_interactive_teach(
             "state": get_full_state(),
         }
 
-    # Step C: User spoke the meaning/target -> resolve cleanly and save to SQLite
     matched_item, _ = match_inventory_item(normalized, inventory_rows)
     tool_hit = detect_tool_name(normalized)
 
@@ -360,13 +398,13 @@ def process_voice_command(
             dict(r) for r in conn.execute("SELECT * FROM sellable_inventory").fetchall()
         ]
 
-        # 0A. Continue active interactive voice-learning conversation
+        # 0A. Continue interactive voice learning
         if teach_context and teach_context.get("step"):
             return _handle_interactive_teach(
                 conn, command_text, normalized, inventory_rows, teach_context
             )
 
-        # 0B. User initiates interactive voice learning ("Kuch naya sikho" / "Naya command sikhao")
+        # 0B. Start interactive voice learning ("Kuch naya sikho")
         if TEACH_START_RE.search(normalized):
             return {
                 "status": "teach_ask_phrase",
@@ -381,7 +419,7 @@ def process_voice_command(
                 "state": get_full_state(),
             }
 
-        # 0C. Hands-Free Shift Pause ("Shift band kar do" / custom mapped "shift band")
+        # 0C. Hands-Free Shift Pause ("Shift band kar do" / "Shiv band kar do")
         if STOP_SHIFT_RE.search(normalized):
             return {
                 "status": "stop_shift",
@@ -443,7 +481,7 @@ def process_voice_command(
                 "state": get_full_state(),
             }
 
-        # 3. End-of-Day & Single-Person Analytics (Spoken + Displayed)
+        # 3. End-of-Day & Single-Person Analytics
         if (
             ANALYTICS_RE.search(normalized)
             and "bill kholo" not in normalized
@@ -492,7 +530,7 @@ def process_voice_command(
                 "state": state,
             }
 
-        # 4. Checkout / Close Job Card ("4412 ka khata band kar do", "Pulsar 4412 band karo")
+        # 4. Checkout / Close Job Card
         if CLOSE_RE.search(normalized):
             customer, collisions = find_customer(conn, normalized)
             if not customer and len(collisions) > 1:
@@ -640,8 +678,9 @@ def process_voice_command(
                     "state": get_full_state(),
                 }
 
-        # 6. B2C Customer Billing, Piece-Level Profit/Loss & Tool-Sale Blocker
+        # 6. B2C Customer Billing, New Customer Khata Creation & Tool-Sale Blocker
         customer, collisions = find_customer(conn, normalized)
+        newly_created_customer = False
         if not customer and len(collisions) > 1:
             names = " or ".join(f"{c['name']} with {c['bike_number']}" for c in collisions)
             return {
@@ -666,11 +705,18 @@ def process_voice_command(
                 "state": get_full_state(),
             }
 
+        # Auto-create a brand new customer if user opens a khata for someone new
+        if not customer:
+            new_name = extract_new_customer_name(normalized)
+            if new_name:
+                customer = create_new_customer(conn, new_name, extract_bike_number(normalized))
+                newly_created_customer = True
+
         if not customer:
             open_card = conn.execute(
                 "SELECT * FROM job_cards WHERE status = 'open' ORDER BY id DESC LIMIT 1"
             ).fetchone()
-            if open_card:
+            if open_card and not re.search(r"\b(?:naya|new)\s+(?:bill|khata)\b", normalized):
                 card_id = open_card["id"]
                 cust_name = open_card["customer_name"]
                 bike_no = open_card["bike_number"]
@@ -707,6 +753,9 @@ def process_voice_command(
         clauses = re.split(r"\b(?:aur|and)\b|[,.]", normalized)
         spoken_updates: List[str] = []
         alerts = []
+
+        if newly_created_customer:
+            alerts.append({"type": "info", "text": f"New Customer Created: {cust_name} ({bike_no})"})
 
         for clause in [c.strip() for c in clauses if c.strip()]:
             item, _ = match_inventory_item(clause, inventory_rows)
@@ -758,7 +807,6 @@ def process_voice_command(
                 )
                 alerts.append({"type": "success", "text": f"+₹{int(margin)} Profit on {item['name']}"})
 
-        # Fallback: Customer + amount with no specific part (e.g., "4412 ke khate mein 200 likho")
         if not spoken_updates and BILLING_VERBS_RE.search(normalized):
             charge_nums = [n for n in nums if n > 0 and str(int(n)) not in bike_no]
             if charge_nums:
@@ -785,16 +833,16 @@ def process_voice_command(
         ).fetchone()
 
         if not spoken_updates:
-            if any(k in normalized for k in ["bill kholo", "start bill", "open bill"]):
+            if newly_created_customer or re.search(r"\b(?:bill kholo|kholo|start bill|open bill|naya bill)\b", normalized):
+                prefix = "Naya khata khul gaya: " if newly_created_customer else "Opened job card for "
                 return {
                     "status": "ok",
                     "intent": "open_bill",
                     "active_panel": "jobs",
-                    "spoken_reply": f"Opened job card for {cust_name}'s {bike_no}. Call out parts as you install them.",
-                    "alerts": [{"type": "info", "text": f"Opened bill: {cust_name} ({bike_no})"}],
+                    "spoken_reply": f"{prefix}{cust_name} ({bike_no}). Call out parts or charges to add.",
+                    "alerts": alerts or [{"type": "info", "text": f"Opened bill: {cust_name} ({bike_no})"}],
                     "state": get_full_state(),
                 }
-            # Proactive Voice-First Learning Offer!
             return {
                 "status": "teach_confirm_record",
                 "intent": "teach_confirm_record",
@@ -808,6 +856,7 @@ def process_voice_command(
                 "state": get_full_state(),
             }
 
+        prefix = f"Naya khata khul gaya for {cust_name} ({bike_no}). " if newly_created_customer else ""
         spoken_updates.append(
             f"{cust_name}'s running bill for {bike_no} is {int(updated_card['total_bill'])} rupees."
         )
@@ -815,7 +864,7 @@ def process_voice_command(
             "status": "ok",
             "intent": "b2c_billing",
             "active_panel": "jobs",
-            "spoken_reply": " ".join(spoken_updates),
+            "spoken_reply": prefix + " ".join(spoken_updates),
             "alerts": alerts,
             "state": get_full_state(),
         }
