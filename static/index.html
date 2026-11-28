@@ -53,7 +53,6 @@
     .chip { font-size:12px; padding:5px 10px; border-radius:999px; background:var(--s2); color:#d1d5db; border:1px solid var(--border); }
     .chip:hover { border-color:var(--amber); color:#fff; }
 
-    /* Dynamic Voice-Opened Workspace */
     .stage { display:flex; flex-direction:column; gap:14px; }
     .split { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; }
     @media (max-width:900px) { .split { grid-template-columns:1fr; } }
@@ -66,7 +65,6 @@
     th,td { text-align:left; padding:7px 6px; border-bottom:1px solid #1f2937; }
     th { color:var(--muted); font-size:12px; }
 
-    /* Green/Red Live Stock & Bill Movement Highlights */
     .hl-green { background:rgba(16,185,129,0.22) !important; border-left:3px solid var(--green); }
     .hl-red { background:rgba(239,68,68,0.22) !important; border-left:3px solid var(--red); }
 
@@ -104,7 +102,7 @@
         <option value="en-IN">Hinglish (en-IN)</option>
         <option value="hi-IN">Hindi (hi-IN)</option>
       </select>
-      <button class="btn" onclick="runDemo('Tutorial shuru karo')">Tutorial</button>
+      <button class="btn" onclick="runDemo('Tutorial shuru karo')">Help / Commands</button>
       <button class="btn" onclick="runDemo('Manual mode kholo')">Manual Mode</button>
       <button class="btn" onclick="openAccentModal()">Accents</button>
       <button class="btn danger" onclick="resetDemo()">Reset Demo</button>
@@ -126,7 +124,7 @@
       </div>
 
       <div id="liveTranscript" class="transcript">
-        Workspace stays clean until you speak. Say "Ramesh ka khata kholo", "Inventory dikhao", or "Aaj ka profit".
+        Workspace stays clean until you speak. Say "Tutorial shuru karo", "Ramesh ka khata kholo", or "Inventory dikhao".
       </div>
 
       <div class="reply-box">
@@ -141,17 +139,17 @@
 
       <div class="fallback">
         <div class="row">
-          <input id="cmdInput" class="cmd-input" type="text" placeholder='Speak or type Hinglish (e.g., "Suresh ka bill kholo, Motul oil dalo 250 mein")' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
+          <input id="cmdInput" class="cmd-input" type="text" placeholder='Speak or type Hinglish (e.g., "Gupta Spares se 10 Spark Plug aaya hazar mein")' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
           <button class="btn primary" style="padding:8px 15px;" onclick="sendCommand(null,false,'text',false)">Run</button>
           <button class="btn" onclick="testNoiseDemo()">Test Noise</button>
         </div>
         <div class="chips">
-          <button class="chip" onclick="runDemo('Gupta Spares se 10 Spark Plug aaya 1000 mein, aur wrench set liya 800 ka')">B2B + New Item</button>
-          <button class="chip" onclick="runDemo('Ramesh ke Pulsar 4412 ka bill kholo, bada tyre lagao 2500 mein')">Ramesh Bill + Tire</button>
+          <button class="chip" onclick="runDemo('Gupta Spares se 10 Spark Plug aaya 1000 mein')">B2B + New Item</button>
+          <button class="chip" onclick="runDemo('Ramesh ke Pulsar 4412 ka bill kholo, bada tyre lagao 2500 mein')">Ramesh Bill</button>
           <button class="chip" onclick="runDemo('Ramesh ka bill band karo')">Switch Bike</button>
           <button class="chip" onclick="runDemo('Suresh ka bill kholo, Motul oil lagao 250 mein, 200 labor likho')">Suresh + Loss + Labor</button>
-          <button class="chip" onclick="runDemo('Suresh ka khata band karo')">Close Suresh Khata</button>
-          <button class="chip" onclick="runDemo('Suresh ke bill se Motul oil hatao')">Reverse Item</button>
+          <button class="chip" onclick="runDemo('Suresh ka khata band karo')">Close Khata</button>
+          <button class="chip" onclick="runDemo('Galat ho gaya')">Undo / Reverse</button>
           <button class="chip" onclick="runDemo('Motul oil kis vendor se aaya')">B2B Source</button>
           <button class="chip" onclick="runDemo('Aaj ka profit dikhao')">Day Profit</button>
           <button class="chip" onclick="runDemo('Inventory dikhao')">Inventory</button>
@@ -159,7 +157,6 @@
       </div>
     </section>
 
-    <!-- Dynamic Voice-Opened Stage (Only renders what you asked for!) -->
     <section id="workspaceStage" class="stage"></section>
   </main>
 
@@ -191,7 +188,7 @@
     let pendingNoise = null, pendingCustomer = null, teachContext = null;
 
     const WAKE_RE = /(?:hey|oye|hello|hi|ok|okay|suno|sun|हे|ओए)?\s*(?:ustaad|ustad|ustadh|start|star|उस्ताद)/i;
-    const GARAGE_INTENT_RE = /(?:bill|khata|kholo|naya|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|padho|mahine|aaj|labor|labour|band|ban|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|honda|save|restock|aaya|liya|kharida|likho|lagao|dalo|daalo|shift|shiv|sikho|sikhiye|sikhao|undo|reverse|hatao|nikalo|remove|vendor|kahan|kisse|inventory|stock|catalog|kam|bacha|rate|tutorial|help|madad|manual|खाता|बिल|खोलो|बंद|शिफ्ट|शिव|प्रॉफिट|हिसाब|सीखो|सीखिए|नया|रमेश|सुरेश|टायर|मोबिल|पाना|हटाओ|इन्वेंटरी|मैनुअल)/i;
+    const GARAGE_INTENT_RE = /(?:bill|khata|kholo|naya|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|padho|mahine|aaj|labor|labour|band|ban|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|honda|save|restock|aaya|liya|kharida|likho|lagao|dalo|daalo|shift|shiv|sikho|sikhiye|sikhao|undo|reverse|hatao|nikalo|remove|galat|galti|vendor|kahan|kisse|inventory|stock|catalog|kam|bacha|rate|tutorial|help|madad|manual|tool|bechne|खाता|बिल|खोलो|बंद|शिफ्ट|शिव|प्रॉफिट|हिसाब|सीखो|सीखिए|नया|रमेश|सुरेश|टायर|मोबिल|पाना|हटाओ|गलत|इन्वेंटरी|मैनुअल|टूल|बेचने)/i;
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     const rs = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
@@ -228,9 +225,9 @@
         stopBtn.style.display = "none";
       } else if (teachContext || awaitingCommand || pendingNoise || pendingCustomer) {
         orb.classList.add("awake");
-        lbl.textContent = teachContext ? "LEARNING..." : "LISTENING...";
+        lbl.textContent = teachContext ? "REPLY NOW" : "LISTENING...";
         badge.className = "badge red";
-        badge.textContent = teachContext ? "Voice Learning Active — Speak Reply" : "Awake — Speak Your Command";
+        badge.textContent = teachContext ? "Waiting for Your Voice Reply..." : "Awake — Speak Your Command";
         stopBtn.style.display = "inline-block";
       } else {
         orb.classList.add("standby");
@@ -365,11 +362,20 @@
         if (data.status === "confirm_noise") { pendingNoise = data; renderNoiseClarification(data); }
         else if (data.status === "clarify_customer") { pendingCustomer = data; renderCustomerClarification(data); }
         else if (data.status === "teach_confirm_record") { renderTeachButtons(); }
+        else if (data.status === "ask_item_type") { renderItemTypeButtons(); }
         else if (data.whatsapp_receipt) { openReceiptModal(data.whatsapp_receipt); }
         updateOrbUI();
       } catch (err) { setReply("Error: " + err.message, [{ type:"danger", text:err.message }]); }
     }
 
+    function renderItemTypeButtons() {
+      const bar = document.getElementById("clarifyBar"); bar.style.display = "flex";
+      bar.innerHTML = `<strong style="color:#fbbf24;">Yeh Tool hai ki Bechne ke liye? (Say or Tap):</strong>`;
+      [["Bechne Ke Liye (Sellable)", "Bechne ke liye"], ["Tool Hai (Shop Tool)", "Tool hai"]].forEach(([l, v]) => {
+        const b = document.createElement("button"); b.className = v.includes("Bechne") ? "btn primary" : "btn"; b.textContent = l;
+        b.onclick = () => sendCommand(v, false, "text", false); bar.appendChild(b);
+      });
+    }
     function renderTeachButtons() {
       const bar = document.getElementById("clarifyBar"); bar.style.display = "flex";
       bar.innerHTML = `<strong style="color:#fbbf24;">Record New Command? (Say "Haan" or "Naa"):</strong>`;
@@ -416,9 +422,7 @@
       const openCount = appState.job_cards.filter((c) => c.status === "open").length;
       const tempCount = (appState.temp_items?.length || 0) + (appState.temp_customers?.length || 0);
       document.getElementById("ownerStatus").textContent = `Open Khatas: ${openCount} · Saved Accents: ${appState.accent_profile.length}${tempCount ? ` · Temp Names: ${tempCount}` : ""}`;
-      renderAccentList();
-      renderStage();
-      updateOrbUI();
+      renderAccentList(); renderStage(); updateOrbUI();
     }
 
     function renderStage() {
@@ -426,21 +430,32 @@
       const v = currentView.view || "home", hl = currentView.highlights || {};
 
       if (v === "home") {
-        stage.innerHTML = `<div class="home-hint"><strong>Clean Voice-First Workspace</strong><br/>No clutter—only the view you ask for opens here. Try saying <em>"Ramesh ka khata kholo"</em>, <em>"Inventory dikhao"</em>, <em>"Aaj ka profit"</em>, or <em>"Tutorial shuru karo"</em>.</div>`;
+        stage.innerHTML = `<div class="home-hint"><strong>Clean Voice-First Workspace</strong><br/>No clutter—only the view you ask for opens here. Tap <strong>Help / Commands</strong> or say <em>"Tutorial shuru karo"</em> to see all commands.</div>`;
         return;
       }
 
       if (v === "tutorial") {
         stage.innerHTML = `<article class="panel">
-          <div class="panel-title"><span>Voice-First Garage Tutorial</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
-          <table><thead><tr><th>Workflow</th><th>Say This in Hinglish / Hindi</th></tr></thead><tbody>
-            <tr><td><strong>1. Khata vs. Bill</strong></td><td>"Ramesh ka khata kholo" → "Ramesh ka bill kholo, bada tyre lagao 2500 mein" → "Ramesh ka bill band karo" (switches bike, keeps khata open)</td></tr>
-            <tr><td><strong>2. Direct Labor &amp; Finalize</strong></td><td>"Suresh ka bill kholo, Motul oil 250 mein, 200 labor likho" → "Suresh ka khata band karo" (saves record + sends UPI)</td></tr>
-            <tr><td><strong>3. Reverse / Inspect Bill</strong></td><td>"Suresh ke bill se Motul oil hatao" (works even after close!) · "4412 ke bill mein kya kya laga hai?"</td></tr>
-            <tr><td><strong>4. B2B + New Item + Source</strong></td><td>"Gupta Spares se 10 Spark Plug aaya 1000 mein" · "Motul oil kis vendor se aaya?"</td></tr>
-            <tr><td><strong>5. Inventory &amp; Profit</strong></td><td>"Inventory dikhao" · "Low stock dikhao" · "Aaj ka profit" · "Mahine ka profit" · "Ramesh ka hisaab"</td></tr>
-            <tr><td><strong>6. Learn &amp; Manual Mode</strong></td><td>"Kuch naya sikho" (2-way voice learning) · "Manual mode kholo" · "Shift band kar do"</td></tr>
-          </tbody></table></article>`;
+          <div class="panel-title"><span>Complete UstaadVoice Command Menu (Go Slow for Best AI Accuracy)</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Category</th><th>Say This (Hinglish / Hindi)</th><th>What It Does</th></tr></thead><tbody>
+            <tr><td><strong>Wake Word</strong></td><td>"Hey Ustaad" / "Oye Ustaad"</td><td>Wakes hands-free mode or runs a command in one breath.</td></tr>
+            <tr><td><strong>Open Khata</strong></td><td>"Ramesh ka khata kholo" / "Amit ka naya khata kholo"</td><td>Opens Khata (creates usable TEMP customer if new).</td></tr>
+            <tr><td><strong>Open / Switch Bill</strong></td><td>"Ramesh ka bill kholo" → "Ramesh ka bill band karo"</td><td>Opens that bike's bill + live inventory; closes view to switch bikes while keeping Khata open.</td></tr>
+            <tr><td><strong>Parts + Loss Alert</strong></td><td>"Bada tyre lagao 2500 mein, Motul oil 250 mein"</td><td>Bills parts (works on TEMP items too); flashes red PIECE LOSS if below cost.</td></tr>
+            <tr><td><strong>Direct Labor</strong></td><td>"200 labor likho" / "300 majduri jodo"</td><td>Adds labor directly into the active bill.</td></tr>
+            <tr><td><strong>Finalize Khata</strong></td><td>"Suresh ka khata band karo" / "Ramesh ka khata band karo aur 300 labor likho"</td><td>Closes Khata permanently (locked from reverse) + sends WhatsApp UPI receipt.</td></tr>
+            <tr><td><strong>B2B + New Item</strong></td><td>"Gupta Spares se 10 Spark Plug aaya hazar mein"</td><td>Restocks known items (green). For brand-new items, asks: <em>"Yeh tool hai ki bechne ke liye?"</em></td></tr>
+            <tr><td><strong>Block Tool Sale</strong></td><td>"4412 ke bill mein wrench add karo"</td><td>Blocks accidental billing of non-sellable shop tools.</td></tr>
+            <tr><td><strong>Reverse / Undo</strong></td><td>"Galat ho gaya" / "Undo karo" / "4412 ke bill se Motul oil hatao"</td><td>Reverses last B2C/B2B/tool entry. Blocked if B2B stock is used or Khata is closed.</td></tr>
+            <tr><td><strong>Inspect Bill</strong></td><td>"4412 ke bill mein kya kya laga hai?" / "Ramesh ka bill padho"</td><td>Reads all parts, labor, and total of that bill aloud.</td></tr>
+            <tr><td><strong>Open Khatas</strong></td><td>"Abhi kis kis ka bill khula hai?"</td><td>Lists all currently open Khatas and running totals.</td></tr>
+            <tr><td><strong>B2B Vendor Source</strong></td><td>"Motul oil kis vendor se aaya?"</td><td>Shows which B2B vendor supplied that part and at what unit cost.</td></tr>
+            <tr><td><strong>Inventory &amp; Rates</strong></td><td>"Inventory dikhao" · "Oil inventory" · "Low stock" · "Motul oil kitna bacha hai?"</td><td>Shows full/partial/low-stock inventory or speaks stock count &amp; cost.</td></tr>
+            <tr><td><strong>Focused Profit</strong></td><td>"Aaj ka profit" · "Mahine ka profit" · "Ramesh ka hisaab" · "Piece loss dikhao"</td><td>Opens ONLY the requested profit view and announces it aloud.</td></tr>
+            <tr><td><strong>Voice Learning</strong></td><td>"Kuch naya sikho" (or say unknown phrase → "Haan")</td><td>2-way voice conversation to teach custom commands or accents.</td></tr>
+            <tr><td><strong>Manual Mode</strong></td><td>"Manual mode kholo"</td><td>Edit inventory/stock/costs and finalize temporary shift names.</td></tr>
+            <tr><td><strong>Pause Shift</strong></td><td>"Shift band kar do" / "Mic band karo"</td><td>Pauses always-on mic and opens Manual Mode if temp names need review.</td></tr>
+          </tbody></table></div></article>`;
         return;
       }
 
@@ -479,10 +494,7 @@
       }
 
       if (v === "inventory") {
-        stage.innerHTML = `<article class="panel">
-          <div class="panel-title"><span>Inventory View (${esc(currentView.inventory_filter || "all")})</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
-          ${renderInventoryTable(currentView.inventory_filter || "all", hl)}
-        </article>`;
+        stage.innerHTML = `<article class="panel"><div class="panel-title"><span>Inventory View (${esc(currentView.inventory_filter || "all")})</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>${renderInventoryTable(currentView.inventory_filter || "all", hl)}</article>`;
         return;
       }
 
@@ -491,14 +503,7 @@
         let body = "";
         if (focus === "day" || focus === "month") {
           const d = a[focus], cls = d.net_profit >= 0 ? "pos" : "neg";
-          body = `<div class="kpi-grid">
-            <div class="kpi"><div class="kpi-label">Gross Sales</div><div class="kpi-val">${rs(d.gross_sales)}</div></div>
-            <div class="kpi"><div class="kpi-label">Piece Profit</div><div class="kpi-val pos">+${rs(d.piece_profit)}</div></div>
-            <div class="kpi"><div class="kpi-label">Piece Loss</div><div class="kpi-val neg">-${rs(d.piece_loss)}</div></div>
-            <div class="kpi"><div class="kpi-label">Labor Earned</div><div class="kpi-val pos">+${rs(d.labor_earned)}</div></div>
-            <div class="kpi"><div class="kpi-label">Tool Expenses</div><div class="kpi-val warn">-${rs(d.tool_expenses)}</div></div>
-            <div class="kpi"><div class="kpi-label">Net ${focus==="day"?"Today":"30-Day"}</div><div class="kpi-val ${cls}">${d.net_profit>=0?"+":"-"}${rs(Math.abs(d.net_profit))}</div></div>
-          </div>`;
+          body = `<div class="kpi-grid"><div class="kpi"><div class="kpi-label">Gross Sales</div><div class="kpi-val">${rs(d.gross_sales)}</div></div><div class="kpi"><div class="kpi-label">Piece Profit</div><div class="kpi-val pos">+${rs(d.piece_profit)}</div></div><div class="kpi"><div class="kpi-label">Piece Loss</div><div class="kpi-val neg">-${rs(d.piece_loss)}</div></div><div class="kpi"><div class="kpi-label">Labor Earned</div><div class="kpi-val pos">+${rs(d.labor_earned)}</div></div><div class="kpi"><div class="kpi-label">Tool Expenses</div><div class="kpi-val warn">-${rs(d.tool_expenses)}</div></div><div class="kpi"><div class="kpi-label">Net ${focus==="day"?"Today":"30-Day"}</div><div class="kpi-val ${cls}">${d.net_profit>=0?"+":"-"}${rs(Math.abs(d.net_profit))}</div></div></div>`;
         } else if (focus === "person" && a.selected_person) {
           const p = a.selected_person;
           body = `<div class="kpi-grid"><div class="kpi"><div class="kpi-label">${esc(p.name)} (${esc(p.role)})</div><div class="kpi-val">${rs(p.total_billed || p.total_purchased)}</div></div><div class="kpi"><div class="kpi-label">Lifetime Net Profit</div><div class="kpi-val pos">${rs(p.net_profit || 0)}</div></div></div>`;
@@ -513,53 +518,25 @@
         stage.innerHTML = `<article class="panel">
           <div class="panel-title"><span>Self Manual Mode — Edit Inventory &amp; Finalize Temp Names</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
           <div class="subhead">Add New Inventory Item Manually</div>
-          <div class="row">
-            <input id="mNewName" placeholder="Item Name (e.g., Spark Plug)" style="flex:1" />
-            <input id="mNewCat" placeholder="Category" value="Spare Parts" style="width:130px" />
-            <input id="mNewQty" type="number" placeholder="Qty" value="10" style="width:80px" />
-            <input id="mNewCost" type="number" placeholder="Unit Cost" value="100" style="width:95px" />
-            <button class="btn primary" onclick="saveManualInv(null)">Add Item</button>
-          </div>
+          <div class="row"><input id="mNewName" placeholder="Item Name" style="flex:1" /><input id="mNewCat" value="Spare Parts" style="width:120px" /><input id="mNewQty" type="number" value="10" style="width:75px" /><input id="mNewCost" type="number" value="100" style="width:90px" /><button class="btn primary" onclick="saveManualInv(null)">Add</button></div>
           <div class="subhead">Edit Existing &amp; Temporary Inventory</div>
-          ${appState.sellable_inventory.map((it) => `
-            <div class="manual-row">
-              <input id="invN_${it.id}" value="${esc(it.name)}" />
-              <input id="invC_${it.id}" value="${esc(it.category)}" />
-              <input id="invQ_${it.id}" type="number" value="${it.stock_qty}" />
-              <input id="invP_${it.id}" type="number" value="${it.unit_cost}" />
-              <button class="btn ${it.is_temp?"primary":""}" onclick="saveManualInv(${it.id})">${it.is_temp?"Confirm":"Save"}</button>
-            </div>`).join("")}
+          ${appState.sellable_inventory.map((it) => `<div class="manual-row"><input id="invN_${it.id}" value="${esc(it.name)}" /><input id="invC_${it.id}" value="${esc(it.category)}" /><input id="invQ_${it.id}" type="number" value="${it.stock_qty}" /><input id="invP_${it.id}" type="number" value="${it.unit_cost}" /><button class="btn ${it.is_temp?"primary":""}" onclick="saveManualInv(${it.id})">${it.is_temp?"Confirm":"Save"}</button></div>`).join("")}
           <div class="subhead">Finalize Customers &amp; Temporary Shift Names</div>
-          ${appState.customers.map((c) => `
-            <div class="manual-row">
-              <input id="custN_${c.id}" value="${esc(c.name)}" />
-              <input id="custB_${c.id}" value="${esc(c.bike_number)}" />
-              <input id="custP_${c.id}" value="${esc(c.phone)}" />
-              <span>${c.is_temp?'<span class="badge amber">TEMP</span>':'<span class="badge">SAVED</span>'}</span>
-              <button class="btn ${c.is_temp?"primary":""}" onclick="saveManualCust(${c.id})">${c.is_temp?"Confirm":"Save"}</button>
-            </div>`).join("")}
+          ${appState.customers.map((c) => `<div class="manual-row"><input id="custN_${c.id}" value="${esc(c.name)}" /><input id="custB_${c.id}" value="${esc(c.bike_number)}" /><input id="custP_${c.id}" value="${esc(c.phone)}" /><span>${c.is_temp?'<span class="badge amber">TEMP</span>':'<span class="badge">SAVED</span>'}</span><button class="btn ${c.is_temp?"primary":""}" onclick="saveManualCust(${c.id})">${c.is_temp?"Confirm":"Save"}</button></div>`).join("")}
         </article>`;
       }
     }
 
     async function saveManualInv(id) {
-      const body = id ? {
-        id, name: document.getElementById(`invN_${id}`).value, category: document.getElementById(`invC_${id}`).value,
-        stock_qty: Number(document.getElementById(`invQ_${id}`).value), unit_cost: Number(document.getElementById(`invP_${id}`).value),
-      } : {
-        name: document.getElementById("mNewName").value, category: document.getElementById("mNewCat").value,
-        stock_qty: Number(document.getElementById("mNewQty").value), unit_cost: Number(document.getElementById("mNewCost").value),
-      };
+      const body = id ? { id, name: document.getElementById(`invN_${id}`).value, category: document.getElementById(`invC_${id}`).value, stock_qty: Number(document.getElementById(`invQ_${id}`).value), unit_cost: Number(document.getElementById(`invP_${id}`).value) } : { name: document.getElementById("mNewName").value, category: document.getElementById("mNewCat").value, stock_qty: Number(document.getElementById("mNewQty").value), unit_cost: Number(document.getElementById("mNewCost").value) };
       const data = await safeFetch("/api/manual/inventory", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
       appState = data.state; renderAll(); setReply(data.spoken_reply, [{ type:"success", text:"Inventory Saved" }]);
     }
-
     async function saveManualCust(id) {
       const body = { id, name: document.getElementById(`custN_${id}`).value, bike_number: document.getElementById(`custB_${id}`).value, phone: document.getElementById(`custP_${id}`).value };
       const data = await safeFetch("/api/manual/customer", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
       appState = data.state; renderAll(); setReply(data.spoken_reply, [{ type:"success", text:"Customer Saved" }]);
     }
-
     function openAccentModal() { document.getElementById("accentModal").classList.add("open"); }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
     function renderAccentList() {
