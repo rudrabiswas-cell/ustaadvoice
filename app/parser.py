@@ -29,7 +29,8 @@ DEVANAGARI_MAP = {
     "इन्वेंटरी": "inventory", "स्टॉक": "stock", "सामान": "saman", "कम": "kam", "बचा": "bacha", "रेट": "rate",
     "मैनुअल": "manual", "ट्यूटोरियल": "tutorial", "मदद": "help",
     "टूल": "tool", "औजार": "tool", "बेचने": "bechne",
-    "छोटा": "chota", "बड़ा": "bada", "ट्रैक्टर": "tractor", "क्लच": "clutch", "ब्रेक": "brake", "तार": "wire",
+    "छोटा": "chota", "बड़ा": "bada", "ट्रैक्टर": "tractor", "क्लच": "clutch", "ब्रेक": "brake", "शू": "shoe", "तार": "wire",
+    "किसका": "kiska", "किस किस": "kis kis", "खुला": "khula", "खुले": "khule",
     "रमेश": "ramesh", "सुरेश": "suresh", "विक्रम": "vikram", "गुप्ता": "gupta",
     "पलसार": "pulsar", "पल्सर": "pulsar", "स्प्लेंडर": "splendor", "एक्टिवा": "activa", "बुलेट": "bullet",
     "टायर": "tire", "मोबिल": "mobil", "ऑयल": "oil", "तेल": "oil", "पाना": "pana", "रिंच": "wrench",
@@ -40,7 +41,6 @@ DEVANAGARI_MAP = {
     "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5", "दस": "10",
 }
 
-# Built-in Hinglish shorthand patterns so mechanics never have to speak full catalog names
 SHORTHAND_PATTERNS = [
     (re.compile(r"\b(?:chhota|chota|small)\s+(?:mrf\s+)?(?:tire|tyre|tayar|taayar)\b", re.I), "small mrf tire"),
     (re.compile(r"\b(?:bada|bara|big|rear)\s+(?:rear\s+)?(?:tire|tyre|tayar|taayar)\b", re.I), "big rear tire"),
@@ -48,7 +48,7 @@ SHORTHAND_PATTERNS = [
     (re.compile(r"\b(?:motul|motal)\s+(?:engine\s+)?(?:oil|mobil)\b", re.I), "motul engine oil"),
     (re.compile(r"\bcastrol\s+(?:engine\s+)?(?:oil|mobil)\b", re.I), "castrol oil"),
     (re.compile(r"\b(?:clutch|klach)\s+(?:wire|taar|tar)\b", re.I), "clutch wire"),
-    (re.compile(r"\bbrake\s+(?:shoe|show|shu)\b", re.I), "brake shoe"),
+    (re.compile(r"\b(?:brake|break)\s+(?:shoe|show|shu|su|shoo)\b", re.I), "brake shoe"),
 ]
 
 TOOL_KEYWORDS = [
@@ -75,7 +75,10 @@ MANUAL_RE = re.compile(r"\b(?:manual mode|manual|edit inventory|edit catalog|tem
 REVERSE_RE = re.compile(r"\b(?:undo|reverse|hatao|hata do|nikalo|remove|delete|galti|galat|galati|mistake|wapas)\b", re.I)
 VENDOR_ASK_RE = re.compile(r"\b(?:kis vendor|kahan se|kisse|which vendor|from which|b2b source|kisne diya)\b", re.I)
 BILL_INSPECT_RE = re.compile(r"\b(?:kya kya laga|kya laga|bill padho|khata padho|items in|pieces used|bill mein kya)\b", re.I)
-OPEN_BILLS_RE = re.compile(r"\b(?:kis kis ka|open bills|open khata|kitne bill khule|khule hue)\b", re.I)
+OPEN_BILLS_RE = re.compile(
+    r"\b(?:kis\s*kis|kiska\s*kiska|kiska\s+(?:khata|bill)\s+(?:khula|kula|khola)|open\s+bills?|open\s+khatas?|kitne\s+(?:bill|khate?)\s+(?:khule|kule|khula)|(?:bill|khata)\s+(?:khula|kula|khule)\s+hai)\b",
+    re.I,
+)
 INVENTORY_ASK_RE = re.compile(r"\b(?:inventory|stock|catalog|kitna bacha|rate batao|kam stock|low stock|saman dikhao)\b", re.I)
 NEW_ITEM_RE = re.compile(r"\b(?:naya item|new item|naya saman|catalog mein jodo|add item)\b", re.I)
 VENDOR_INBOUND_RE = re.compile(r"\b(?:se|from|aaya|received|restock|kharida|bought|liya|spares|distributors)\b", re.I)
@@ -92,10 +95,52 @@ def strip_wake_word(text: str) -> Tuple[str, bool]:
 
 
 def _apply_accent_map(text: str, accent_map: Dict[str, Tuple[str, str]]) -> str:
-    if not accent_map:
+    if not accent_map or not text:
         return text
+
+    # 1. Exact phrase replacement (longest first)
     pattern = re.compile("|".join(re.escape(p) for p in sorted(accent_map.keys(), key=len, reverse=True)))
-    return pattern.sub(lambda m: accent_map[m.group(0)][0].lower(), text)
+    out = pattern.sub(lambda m: accent_map[m.group(0)][0].lower(), text)
+
+    # 2. Fuzzy sliding-window replacement across ALL saved accents & custom commands
+    words = out.split()
+    for spoken, (canonical, target_type) in sorted(accent_map.items(), key=lambda kv: len(kv[0]), reverse=True):
+        s_words = spoken.split()
+        n = len(s_words)
+        if not n:
+            continue
+
+        # Full-sentence fuzzy match for multi-word custom commands (e.g., "abhi kiska kiska khata khola hai")
+        if target_type == "command" or n >= 4:
+            if difflib.SequenceMatcher(None, out, spoken).ratio() >= 0.74:
+                return canonical.lower()
+
+        # Sliding window for 1-3 word item/tool/short-command phrases inside any full sentence
+        if len(words) >= n:
+            best_i, best_r = -1, 0.0
+            for i in range(len(words) - n + 1):
+                chunk = " ".join(words[i : i + n])
+                if chunk == canonical.lower():
+                    continue
+                r = difflib.SequenceMatcher(None, chunk, spoken).ratio()
+                if r > best_r:
+                    best_r, best_i = r, i
+            threshold = 0.80 if n == 1 else 0.76
+            if best_i >= 0 and best_r >= threshold:
+                words = words[:best_i] + canonical.lower().split() + words[best_i + n :]
+                out = " ".join(words)
+
+    return out
+
+
+def _clean_item_phrase_for_teaching(phrase: str) -> str:
+    """Strips quantities and billing verbs so teaching '2 brake shu likho' saves 'brake shu'."""
+    cleaned = re.sub(r"\b\d+(?:\.\d+)?\b", " ", phrase.lower())
+    drop = ["ek", "do", "teen", "char", "paanch", "likho", "lagao", "dalo", "daalo", "jodo", "add", "karo", "mein", "ka", "ke", "ki"]
+    for w in drop:
+        cleaned = re.sub(rf"\b{w}\b", " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned if len(cleaned) >= 3 else phrase.strip().lower()
 
 
 def normalize_hinglish(text: str, accent_map: Dict[str, Tuple[str, str]]) -> str:
@@ -104,7 +149,6 @@ def normalize_hinglish(text: str, accent_map: Dict[str, Tuple[str, str]]) -> str
         if hi in cleaned:
             cleaned = cleaned.replace(hi, f" {DEVANAGARI_MAP[hi]} ")
 
-    # Catch common ASR typos for "band karo" (e.g., "bad karo", "ban kar do")
     cleaned = re.sub(r"\b(?:band|ban|bad)\s+kar\s*do\b", "band karo", cleaned)
     cleaned = re.sub(r"\b(?:band|ban|bad)\s+karo\b", "band karo", cleaned)
     cleaned = re.sub(r"(\d),(\d)", r"\1\2", cleaned)
@@ -140,7 +184,7 @@ def match_inventory_item(text: str, inventory_rows: List[Dict[str, Any]]) -> Tup
         if row["name"].lower() in lower:
             return row, 1.0
     best_item, best_score = None, 0.0
-    words = [w for w in lower.split() if len(w) >= 3]
+    words = [w for w in lower.split() if len(w) >= 2]
     candidates = [" ".join(words[i : i + n]) for n in (1, 2, 3) for i in range(len(words) - n + 1)]
     for row in inventory_rows:
         rname = row["name"].lower()
@@ -148,7 +192,7 @@ def match_inventory_item(text: str, inventory_rows: List[Dict[str, Any]]) -> Tup
             score = difflib.SequenceMatcher(None, cand, rname).ratio()
             if score > best_score:
                 best_score, best_item = score, row
-    return (best_item, best_score) if best_score >= 0.76 else (None, best_score)
+    return (best_item, best_score) if best_score >= 0.74 else (None, best_score)
 
 
 def detect_tool_name(text: str) -> Optional[str]:
@@ -238,19 +282,14 @@ def create_temp_customer(conn, name: str, bike_hint: Optional[str]) -> Dict[str,
     while conn.execute("SELECT 1 FROM customers WHERE bike_number = ?", (bike_no,)).fetchone():
         bike_no = f"{base_bike}-{suffix}"
         suffix += 1
-    conn.execute(
-        "INSERT INTO customers (name, bike_number, phone, is_temp) VALUES (?, ?, ?, 1)",
-        (name, bike_no, "+91-9000000000"),
-    )
+    conn.execute("INSERT INTO customers (name, bike_number, phone, is_temp) VALUES (?, ?, ?, 1)", (name, bike_no, "+91-9000000000"))
     cid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
     conn.commit()
     return {"id": cid, "name": name, "bike_number": bike_no, "phone": "+91-9000000000", "is_temp": 1}
 
 
 def _recalc_card_total(conn, card_id: int) -> float:
-    parts_sum = conn.execute(
-        "SELECT COALESCE(SUM(selling_price * qty), 0) AS s FROM job_items WHERE job_card_id = ?", (card_id,)
-    ).fetchone()["s"]
+    parts_sum = conn.execute("SELECT COALESCE(SUM(selling_price * qty), 0) AS s FROM job_items WHERE job_card_id = ?", (card_id,)).fetchone()["s"]
     labor = conn.execute("SELECT labor_charge FROM job_cards WHERE id = ?", (card_id,)).fetchone()["labor_charge"]
     total = round(parts_sum + labor, 2)
     conn.execute("UPDATE job_cards SET total_bill = ? WHERE id = ?", (total, card_id))
@@ -258,19 +297,10 @@ def _recalc_card_total(conn, card_id: int) -> float:
 
 
 def _reverse_b2b_entry(conn, log_row) -> Dict[str, Any]:
-    used_after = conn.execute(
-        "SELECT 1 FROM job_items WHERE item_name = ? AND created_at >= ? LIMIT 1",
-        (log_row["item_name"], log_row["created_at"]),
-    ).fetchone()
+    used_after = conn.execute("SELECT 1 FROM job_items WHERE item_name = ? AND created_at >= ? LIMIT 1", (log_row["item_name"], log_row["created_at"])).fetchone()
     inv = conn.execute("SELECT * FROM sellable_inventory WHERE name = ?", (log_row["item_name"],)).fetchone()
     if used_after or (inv and inv["stock_qty"] < log_row["qty"]):
-        return {
-            "status": "blocked", "intent": "reverse_b2b_blocked",
-            "ui_view": {"view": "b2b", "highlights": {"inv_red": [log_row["item_name"]]}},
-            "spoken_reply": f"Blocked: {log_row['item_name']} ka B2B stock reverse nahi ho sakta kyunki yeh customer bill mein use ho chuka hai.",
-            "alerts": [{"type": "danger", "text": f"Cannot Reverse Used B2B Stock: {log_row['item_name']}"}],
-            "state": get_full_state(),
-        }
+        return {"status": "blocked", "intent": "reverse_b2b_blocked", "ui_view": {"view": "b2b", "highlights": {"inv_red": [log_row["item_name"]]}}, "spoken_reply": f"Blocked: {log_row['item_name']} ka B2B stock reverse nahi ho sakta kyunki yeh customer bill mein use ho chuka hai.", "alerts": [{"type": "danger", "text": f"Cannot Reverse Used B2B Stock: {log_row['item_name']}"}], "state": get_full_state()}
 
     conn.execute("DELETE FROM vendor_logs WHERE id = ?", (log_row["id"],))
     removed_temp = False
@@ -284,24 +314,13 @@ def _reverse_b2b_entry(conn, log_row) -> Dict[str, Any]:
             conn.execute("UPDATE sellable_inventory SET stock_qty = MAX(0, ?) WHERE id = ?", (new_qty, inv["id"]))
     conn.commit()
     extra = " aur temporary item catalog se hata diya." if removed_temp else " aur inventory stock wapas kam kar diya."
-    return {
-        "status": "ok", "intent": "reverse_b2b",
-        "ui_view": {"view": "b2b", "highlights": {"inv_red": [] if removed_temp else [log_row["item_name"]]}},
-        "spoken_reply": f"B2B entry reversed! {log_row['vendor_name']} se aaye {log_row['qty']} {log_row['item_name']} hata diye{extra}",
-        "alerts": [{"type": "info", "text": f"Reversed B2B: {log_row['item_name']} (-{log_row['qty']})"}],
-        "state": get_full_state(),
-    }
+    return {"status": "ok", "intent": "reverse_b2b", "ui_view": {"view": "b2b", "highlights": {"inv_red": [] if removed_temp else [log_row["item_name"]]}}, "spoken_reply": f"B2B entry reversed! {log_row['vendor_name']} se aaye {log_row['qty']} {log_row['item_name']} hata diye{extra}", "alerts": [{"type": "info", "text": f"Reversed B2B: {log_row['item_name']} (-{log_row['qty']})"}], "state": get_full_state()}
 
 
 def _reverse_tool_entry(conn, tool_row) -> Dict[str, Any]:
     conn.execute("DELETE FROM working_shop_tools WHERE id = ?", (tool_row["id"],))
     conn.commit()
-    return {
-        "status": "ok", "intent": "reverse_tool", "ui_view": {"view": "b2b"},
-        "spoken_reply": f"Shop tool expense reversed! {tool_row['tool_name']} ({int(tool_row['expense_cost'])} rupees) hata diya gaya.",
-        "alerts": [{"type": "info", "text": f"Reversed Tool: {tool_row['tool_name']}"}],
-        "state": get_full_state(),
-    }
+    return {"status": "ok", "intent": "reverse_tool", "ui_view": {"view": "b2b"}, "spoken_reply": f"Shop tool expense reversed! {tool_row['tool_name']} ({int(tool_row['expense_cost'])} rupees) hata diya gaya.", "alerts": [{"type": "info", "text": f"Reversed Tool: {tool_row['tool_name']}"}], "state": get_full_state()}
 
 
 def _handle_interactive_step(conn, raw_text: str, normalized: str, inventory_rows: List[Dict[str, Any]], teach_context: Dict[str, Any]) -> Dict[str, Any]:
@@ -333,14 +352,7 @@ def _handle_interactive_step(conn, raw_text: str, normalized: str, inventory_row
         conn.commit()
         if queue:
             nxt = queue[0]
-            return {
-                "status": "ask_item_type", "intent": "ask_item_type",
-                "teach_context": {"step": "ask_item_type", "queue": queue, "green_items": green_items, "alerts": alerts},
-                "ui_view": {"view": "b2b", "highlights": {"inv_green": green_items}},
-                "spoken_reply": f"{saved_msg} Ab agla naya item '{nxt['name']}' — yeh tool hai ki bechne ke liye?",
-                "alerts": alerts,
-                "state": get_full_state(),
-            }
+            return {"status": "ask_item_type", "intent": "ask_item_type", "teach_context": {"step": "ask_item_type", "queue": queue, "green_items": green_items, "alerts": alerts}, "ui_view": {"view": "b2b", "highlights": {"inv_green": green_items}}, "spoken_reply": f"{saved_msg} Ab agla naya item '{nxt['name']}' — yeh tool hai ki bechne ke liye?", "alerts": alerts, "state": get_full_state()}
         return {"status": "ok", "intent": "b2b_inbound", "teach_context": None, "ui_view": {"view": "b2b", "highlights": {"inv_green": green_items}}, "spoken_reply": saved_msg, "alerts": alerts, "state": get_full_state()}
 
     phrase = (teach_context.get("phrase") or "").strip().lower()
@@ -364,12 +376,17 @@ def _handle_interactive_step(conn, raw_text: str, normalized: str, inventory_row
         canonical, target_type = "khata band karo", "command"
     elif "bill band" in normalized:
         canonical, target_type = "bill band karo", "command"
+    elif OPEN_BILLS_RE.search(normalized):
+        canonical, target_type = "open bills", "command"
     elif ANALYTICS_RE.search(normalized):
         canonical, target_type = "aaj ka profit dikhao", "command"
     elif matched_item:
         canonical, target_type = matched_item["name"], "inventory"
+        # Strip numbers/verbs so "2 brake shu likho" saves "brake shu" -> "Brake Shoe"
+        phrase = _clean_item_phrase_for_teaching(phrase)
     elif tool_hit:
         canonical, target_type = tool_hit, "tool"
+        phrase = _clean_item_phrase_for_teaching(phrase)
     else:
         canonical, target_type = normalized or raw_text.strip(), "command"
 
@@ -450,7 +467,6 @@ def process_voice_command(
             alt_value = suspected + 1000 if suspected >= 1000 else suspected + 100
             return {"status": "confirm_noise", "intent": "noise_clarification", "original_text": command_text, "suspected_value": suspected, "options": [suspected, alt_value], "ui_view": None, "spoken_reply": f"Loud garage noise detected. Did you say {suspected} rupees or {alt_value} rupees?", "alerts": [{"type": "warning", "text": f"Noise Guard: verify ₹{suspected} vs ₹{alt_value}"}], "state": get_full_state()}
 
-        # Universal Reverse / Undo
         if REVERSE_RE.search(normalized):
             explicit_b2b = any(k in normalized for k in ["b2b", "vendor", "stock", "inventory", "gupta", "sharma", "patel"])
             explicit_tool = bool(detect_tool_name(normalized))
@@ -568,18 +584,10 @@ def process_voice_command(
                 focus, reply = "day", f"Aaj ki total sales {int(day['gross_sales'])} rupees, piece profit {int(day['piece_profit'])}, piece loss {int(day['piece_loss'])}, labor {int(day['labor_earned'])}, aur net balance {int(day['net_profit'])} rupees hai."
             return _with_pacing_reminder({"status": "ok", "intent": "analytics", "ui_view": {"view": "profit", "profit_focus": focus, "person_name": person_hit}, "spoken_reply": reply, "alerts": [{"type": "info", "text": f"Profit View: {focus.upper()}"}], "state": state}, too_fast)
 
-        # Close Bill View ("bill band karo") vs. Finalize Khata ("khata band karo")
         if re.search(r"\bband karo\b|\bcheckout\b|\bfinalize\b", normalized):
             is_khata_close = bool(re.search(r"\b(?:khata|finalize|checkout)\b", normalized)) or bool(LABOR_RE.search(normalized))
-
-            # "bill band karo" (without "khata") ONLY minimizes the bill view so you can switch bikes
             if not is_khata_close:
-                return _with_pacing_reminder({
-                    "status": "ok", "intent": "minimize_bill", "ui_view": {"view": "home"},
-                    "spoken_reply": "Bill screen se hata diya hai, par khata abhi khula hai. Ab aap doosri gaadi ka bill khol sakte hain.",
-                    "alerts": [{"type": "info", "text": "Bill View Closed (Khata Remains Open)"}],
-                    "state": get_full_state(),
-                }, too_fast)
+                return _with_pacing_reminder({"status": "ok", "intent": "minimize_bill", "ui_view": {"view": "home"}, "spoken_reply": "Bill screen se hata diya hai, par khata abhi khula hai. Ab aap doosri gaadi ka bill khol sakte hain.", "alerts": [{"type": "info", "text": "Bill View Closed (Khata Remains Open)"}], "state": get_full_state()}, too_fast)
 
             customer, collisions = find_customer(conn, normalized)
             if not customer and len(collisions) > 1:
@@ -601,15 +609,8 @@ def process_voice_command(
             items = [dict(r) for r in conn.execute("SELECT * FROM job_items WHERE job_card_id = ?", (card["id"],)).fetchall()]
             cust_row = conn.execute("SELECT phone FROM customers WHERE id = ?", (card["customer_id"],)).fetchone()
             receipt = {"customer_name": card["customer_name"], "bike_number": card["bike_number"], "phone": cust_row["phone"] if cust_row else "+91-9876543210", "items": items, "labor_charge": total_labor, "total_bill": new_total, "upi_link": f"upi://pay?pa=ustaadgarage@upi&pn=UstaadGarage&am={int(new_total)}&cu=INR"}
-            return _with_pacing_reminder({
-                "status": "ok", "intent": "checkout", "whatsapp_receipt": receipt,
-                "ui_view": {"view": "b2c_bill", "bill_id": card["id"]},
-                "spoken_reply": f"{card['customer_name']} ({card['bike_number']}) ka khata finalize ho gaya. Total bill {int(new_total)} rupees (labor {int(total_labor)} rupees). Record save hai aur WhatsApp UPI receipt bhej di gayi hai.",
-                "alerts": [{"type": "success", "text": f"Khata Closed: {card['customer_name']} · Total ₹{int(new_total)}"}],
-                "state": get_full_state(),
-            }, too_fast)
+            return _with_pacing_reminder({"status": "ok", "intent": "checkout", "whatsapp_receipt": receipt, "ui_view": {"view": "b2c_bill", "bill_id": card["id"]}, "spoken_reply": f"{card['customer_name']} ({card['bike_number']}) ka khata finalize ho gaya. Total bill {int(new_total)} rupees (labor {int(total_labor)} rupees). Record save hai aur WhatsApp UPI receipt bhej di gayi hai.", "alerts": [{"type": "success", "text": f"Khata Closed: {card['customer_name']} · Total ₹{int(new_total)}"}], "state": get_full_state()}, too_fast)
 
-        # B2B Inbound Restock
         is_b2b = (bool(VENDOR_INBOUND_RE.search(normalized)) or bool(NEW_ITEM_RE.search(normalized))) and not any(k in normalized for k in ["bill kholo", "khata kholo", "lagao", "likho", "daalo", "dalo"])
         if is_b2b:
             clauses = re.split(r"\b(?:aur|and)\b|[,.]", normalized)
@@ -651,19 +652,11 @@ def process_voice_command(
             if pending_new:
                 first = pending_new[0]
                 prefix = (" ".join(spoken_parts) + " ") if spoken_parts else ""
-                return _with_pacing_reminder({
-                    "status": "ask_item_type", "intent": "ask_item_type",
-                    "teach_context": {"step": "ask_item_type", "queue": pending_new, "green_items": green_items, "alerts": alerts},
-                    "ui_view": {"view": "b2b", "highlights": {"inv_green": green_items}},
-                    "spoken_reply": f"{prefix}Naya item '{first['name']}' mila hai ({first['qty']} piece, {int(first['total_cost'])} rupees). Yeh tool hai ki bechne ke liye?",
-                    "alerts": alerts + [{"type": "warning", "text": f"Classify '{first['name']}': Tool or Sellable?"}],
-                    "state": get_full_state(),
-                }, too_fast)
+                return _with_pacing_reminder({"status": "ask_item_type", "intent": "ask_item_type", "teach_context": {"step": "ask_item_type", "queue": pending_new, "green_items": green_items, "alerts": alerts}, "ui_view": {"view": "b2b", "highlights": {"inv_green": green_items}}, "spoken_reply": f"{prefix}Naya item '{first['name']}' mila hai ({first['qty']} piece, {int(first['total_cost'])} rupees). Yeh tool hai ki bechne ke liye?", "alerts": alerts + [{"type": "warning", "text": f"Classify '{first['name']}': Tool or Sellable?"}], "state": get_full_state()}, too_fast)
 
             if spoken_parts:
                 return _with_pacing_reminder({"status": "ok", "intent": "b2b_inbound", "ui_view": {"view": "b2b", "highlights": {"inv_green": green_items}}, "spoken_reply": " ".join(spoken_parts), "alerts": alerts, "state": get_full_state()}, too_fast)
 
-        # B2C Khata/Bill Open, Direct Labor, Parts Billing & Tool-Sale Blocker
         customer, collisions = find_customer(conn, normalized)
         newly_created = False
         if not customer and len(collisions) > 1:
@@ -702,13 +695,7 @@ def process_voice_command(
                 conn.execute("INSERT INTO job_cards (customer_id, customer_name, bike_number, status, labor_charge, total_bill, created_at) VALUES (0, ?, ?, 'open', 0, 0, ?)", (cust_name, bike_no, now_iso))
                 card_id = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
             else:
-                return _with_pacing_reminder({
-                    "status": "teach_confirm_record", "intent": "teach_confirm_record",
-                    "teach_context": {"step": "confirm_record", "phrase": command_text.lower()}, "ui_view": None,
-                    "spoken_reply": f"Ustaad, maine '{command_text}' suna, par samjha nahi. Kya main isko naye command ya accent ke roop mein record kar lun? Haan ya Naa boliye.",
-                    "alerts": [{"type": "warning", "text": f"Unrecognized: '{command_text}' — Say 'Haan' to teach!"}],
-                    "state": get_full_state(),
-                }, too_fast)
+                return _with_pacing_reminder({"status": "teach_confirm_record", "intent": "teach_confirm_record", "teach_context": {"step": "confirm_record", "phrase": command_text.lower()}, "ui_view": None, "spoken_reply": f"Ustaad, maine '{command_text}' suna, par samjha nahi. Kya main isko naye command ya accent ke roop mein record kar lun? Haan ya Naa boliye.", "alerts": [{"type": "warning", "text": f"Unrecognized: '{command_text}' — Say 'Haan' to teach!"}], "state": get_full_state()}, too_fast)
 
         clauses = re.split(r"\b(?:aur|and)\b|[,.]", normalized)
         spoken_updates, alerts, added_items = [], [], []
@@ -728,7 +715,6 @@ def process_voice_command(
             if not item:
                 continue
 
-            # Fixed Qty vs. Price detection: "2 small mrf tire likho" -> qty=2, default price!
             if len(c_nums) >= 2:
                 qty = int(min(c_nums[0], 50))
                 raw_p = c_nums[-1]
@@ -762,22 +748,9 @@ def process_voice_command(
             if is_explicit_open or newly_created:
                 prefix = "Naya temporary khata khul gaya: " if newly_created else "Bill khul gaya: "
                 return _with_pacing_reminder({"status": "ok", "intent": "open_bill", "ui_view": {"view": "b2c_bill", "bill_id": card_id}, "spoken_reply": f"{prefix}{cust_name} ({bike_no}). Ab parts ya labor boliye.", "alerts": alerts or [{"type": "info", "text": f"Active Bill: {cust_name} ({bike_no})"}], "state": get_full_state()}, too_fast)
-            # Trigger Interactive Voice Learning when a billing phrase wasn't matched!
-            return _with_pacing_reminder({
-                "status": "teach_confirm_record", "intent": "teach_confirm_record",
-                "teach_context": {"step": "confirm_record", "phrase": command_text.lower()}, "ui_view": None,
-                "spoken_reply": f"Ustaad, maine '{command_text}' suna, par koi item samjha nahi. Kya main isko naye accent ke roop mein record kar lun? Haan ya Naa boliye.",
-                "alerts": [{"type": "warning", "text": f"Unrecognized item: '{command_text}' — Say 'Haan' to teach!"}],
-                "state": get_full_state(),
-            }, too_fast)
+            return _with_pacing_reminder({"status": "teach_confirm_record", "intent": "teach_confirm_record", "teach_context": {"step": "confirm_record", "phrase": command_text.lower()}, "ui_view": None, "spoken_reply": f"Ustaad, maine '{command_text}' suna, par koi item samjha nahi. Kya main isko naye accent ke roop mein record kar lun? Haan ya Naa boliye.", "alerts": [{"type": "warning", "text": f"Unrecognized item: '{command_text}' — Say 'Haan' to teach!"}], "state": get_full_state()}, too_fast)
 
         spoken_updates.append(f"{cust_name} ({bike_no}) ka running total {int(new_total)} rupees hai.")
-        return _with_pacing_reminder({
-            "status": "ok", "intent": "b2c_billing",
-            "ui_view": {"view": "b2c_bill", "bill_id": card_id, "highlights": {"bill_green": added_items, "inv_red": added_items}},
-            "spoken_reply": " ".join(spoken_updates),
-            "alerts": alerts,
-            "state": get_full_state(),
-        }, too_fast)
+        return _with_pacing_reminder({"status": "ok", "intent": "b2c_billing", "ui_view": {"view": "b2c_bill", "bill_id": card_id, "highlights": {"bill_green": added_items, "inv_red": added_items}}, "spoken_reply": " ".join(spoken_updates), "alerts": alerts, "state": get_full_state()}, too_fast)
     finally:
         conn.close()
