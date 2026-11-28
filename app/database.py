@@ -4,17 +4,32 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-DEFAULT_DB_PATH = os.getenv(
-    "DB_PATH",
-    str(Path(__file__).resolve().parent.parent / "data" / "ustaadvoice.db"),
-)
+
+def _resolve_db_path() -> str:
+    preferred = os.getenv(
+        "DB_PATH",
+        str(Path(__file__).resolve().parent.parent / "data" / "ustaadvoice.db"),
+    )
+    try:
+        parent = Path(preferred).parent
+        parent.mkdir(parents=True, exist_ok=True)
+        probe = parent / ".write_test"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return preferred
+    except OSError:
+        fallback = Path("/tmp/ustaadvoice.db")
+        fallback.parent.mkdir(parents=True, exist_ok=True)
+        return str(fallback)
+
+
+DEFAULT_DB_PATH = _resolve_db_path()
 
 
 def get_conn() -> sqlite3.Connection:
     Path(DEFAULT_DB_PATH).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DEFAULT_DB_PATH, timeout=15.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
     return conn
 
 
@@ -23,85 +38,86 @@ def init_db(force_reset: bool = False) -> None:
         os.remove(DEFAULT_DB_PATH)
 
     conn = get_conn()
-    cur = conn.cursor()
+    try:
+        cur = conn.cursor()
+        cur.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS sellable_inventory (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL,
+                category TEXT NOT NULL,
+                stock_qty INTEGER NOT NULL DEFAULT 0,
+                unit_cost REAL NOT NULL DEFAULT 0.0
+            );
 
-    cur.executescript(
-        """
-        CREATE TABLE IF NOT EXISTS sellable_inventory (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT UNIQUE NOT NULL,
-            category TEXT NOT NULL,
-            stock_qty INTEGER NOT NULL DEFAULT 0,
-            unit_cost REAL NOT NULL DEFAULT 0.0
-        );
+            CREATE TABLE IF NOT EXISTS working_shop_tools (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tool_name TEXT NOT NULL,
+                expense_cost REAL NOT NULL,
+                purchased_at TEXT NOT NULL
+            );
 
-        CREATE TABLE IF NOT EXISTS working_shop_tools (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            tool_name TEXT NOT NULL,
-            expense_cost REAL NOT NULL,
-            purchased_at TEXT NOT NULL
-        );
+            CREATE TABLE IF NOT EXISTS customers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                bike_number TEXT UNIQUE NOT NULL,
+                phone TEXT NOT NULL
+            );
 
-        CREATE TABLE IF NOT EXISTS customers (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            bike_number TEXT UNIQUE NOT NULL,
-            phone TEXT NOT NULL
-        );
+            CREATE TABLE IF NOT EXISTS job_cards (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                customer_id INTEGER NOT NULL,
+                customer_name TEXT NOT NULL,
+                bike_number TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open',
+                labor_charge REAL NOT NULL DEFAULT 0.0,
+                total_bill REAL NOT NULL DEFAULT 0.0,
+                created_at TEXT NOT NULL
+            );
 
-        CREATE TABLE IF NOT EXISTS job_cards (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            customer_id INTEGER NOT NULL,
-            customer_name TEXT NOT NULL,
-            bike_number TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'open',
-            labor_charge REAL NOT NULL DEFAULT 0.0,
-            total_bill REAL NOT NULL DEFAULT 0.0,
-            created_at TEXT NOT NULL
-        );
+            CREATE TABLE IF NOT EXISTS job_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                job_card_id INTEGER NOT NULL,
+                item_name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                qty INTEGER NOT NULL DEFAULT 1,
+                unit_cost REAL NOT NULL,
+                selling_price REAL NOT NULL,
+                piece_margin REAL NOT NULL,
+                created_at TEXT NOT NULL
+            );
 
-        CREATE TABLE IF NOT EXISTS job_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            job_card_id INTEGER NOT NULL,
-            item_name TEXT NOT NULL,
-            category TEXT NOT NULL,
-            qty INTEGER NOT NULL DEFAULT 1,
-            unit_cost REAL NOT NULL,
-            selling_price REAL NOT NULL,
-            piece_margin REAL NOT NULL,
-            created_at TEXT NOT NULL
-        );
+            CREATE TABLE IF NOT EXISTS vendor_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                vendor_name TEXT NOT NULL,
+                item_name TEXT NOT NULL,
+                qty INTEGER NOT NULL,
+                unit_cost REAL NOT NULL,
+                total_paid REAL NOT NULL,
+                created_at TEXT NOT NULL
+            );
 
-        CREATE TABLE IF NOT EXISTS vendor_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            vendor_name TEXT NOT NULL,
-            item_name TEXT NOT NULL,
-            qty INTEGER NOT NULL,
-            unit_cost REAL NOT NULL,
-            total_paid REAL NOT NULL,
-            created_at TEXT NOT NULL
-        );
+            CREATE TABLE IF NOT EXISTS accent_profile (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                spoken_phrase TEXT UNIQUE NOT NULL,
+                mapped_canonical TEXT NOT NULL,
+                target_type TEXT NOT NULL DEFAULT 'inventory'
+            );
 
-        CREATE TABLE IF NOT EXISTS accent_profile (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            spoken_phrase TEXT UNIQUE NOT NULL,
-            mapped_canonical TEXT NOT NULL,
-            target_type TEXT NOT NULL DEFAULT 'inventory'
-        );
+            CREATE TABLE IF NOT EXISTS voice_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            """
+        )
 
-        CREATE TABLE IF NOT EXISTS voice_settings (
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL
-        );
-        """
-    )
+        cur.execute("SELECT COUNT(*) AS cnt FROM sellable_inventory")
+        if cur.fetchone()["cnt"] == 0:
+            seed_demo_data(conn)
 
-    cur.execute("SELECT COUNT(*) AS cnt FROM sellable_inventory")
-    if cur.fetchone()["cnt"] == 0:
-        seed_demo_data(conn)
-
-    conn.commit()
-    conn.close()
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def seed_demo_data(conn: sqlite3.Connection) -> None:
@@ -110,6 +126,7 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
     five_days_ago = (now - timedelta(days=5)).isoformat(timespec="seconds")
     ten_days_ago = (now - timedelta(days=10)).isoformat(timespec="seconds")
 
+    # 1. Sellable Inventory (Pre-loaded catalog; zero bills on startup)
     inventory_rows = [
         ("Motul Engine Oil", "Engine Oils", 10, 300.0),
         ("Castrol Oil", "Engine Oils", 8, 280.0),
@@ -124,11 +141,13 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
         inventory_rows,
     )
 
+    # 2. Working Shop Tools (Non-Sellable Capital Expenses)
     cur.execute(
         "INSERT INTO working_shop_tools (tool_name, expense_cost, purchased_at) VALUES (?, ?, ?)",
         ("Hydraulic Air Jack", 2400.0, ten_days_ago),
     )
 
+    # 3. Customers (Includes two 'Ramesh' profiles for duplicate-name clarification)
     customers = [
         ("Ramesh", "Pulsar 4412", "+91-9876543210"),
         ("Ramesh", "Splendor 8810", "+91-9811122334"),
@@ -140,53 +159,25 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
         customers,
     )
 
-    cur.execute(
-        """
-        INSERT INTO job_cards (customer_id, customer_name, bike_number, status, labor_charge, total_bill, created_at)
-        VALUES (1, 'Ramesh', 'Pulsar 4412', 'closed', 400.0, 3600.0, ?)
-        """,
-        (five_days_ago,),
-    )
-    ramesh_old_job = cur.lastrowid
-    cur.execute(
-        """
-        INSERT INTO job_items (job_card_id, item_name, category, qty, unit_cost, selling_price, piece_margin, created_at)
-        VALUES (?, 'Big Rear Tire', 'Big Tire', 1, 2200.0, 2800.0, 600.0, ?)
-        """,
-        (ramesh_old_job, five_days_ago),
-    )
-    cur.execute(
-        """
-        INSERT INTO job_items (job_card_id, item_name, category, qty, unit_cost, selling_price, piece_margin, created_at)
-        VALUES (?, 'Motul Engine Oil', 'Engine Oils', 1, 300.0, 400.0, 100.0, ?)
-        """,
-        (ramesh_old_job, five_days_ago),
-    )
-
-    cur.execute(
-        """
-        INSERT INTO job_cards (customer_id, customer_name, bike_number, status, labor_charge, total_bill, created_at)
-        VALUES (4, 'Suresh', 'Bullet 7701', 'closed', 1200.0, 11400.0, ?)
-        """,
-        (ten_days_ago,),
-    )
-    suresh_old_job = cur.lastrowid
-    cur.execute(
-        """
-        INSERT INTO job_items (job_card_id, item_name, category, qty, unit_cost, selling_price, piece_margin, created_at)
-        VALUES (?, 'Tractor Tire', 'Tractor Tire', 1, 8000.0, 10200.0, 2200.0, ?)
-        """,
-        (suresh_old_job, ten_days_ago),
-    )
-
-    cur.execute(
+    # 4. B2B Vendor Purchase Logs (powers "Which vendor did this part come from?" queries)
+    vendor_rows = [
+        ("Gupta Spares", "Motul Engine Oil", 10, 300.0, 3000.0, ten_days_ago),
+        ("Gupta Spares", "Castrol Oil", 8, 280.0, 2240.0, ten_days_ago),
+        ("Sharma Tire House", "Small MRF Tire", 5, 1000.0, 5000.0, five_days_ago),
+        ("Sharma Tire House", "Big Rear Tire", 4, 2200.0, 8800.0, five_days_ago),
+        ("Kisan Agro Tyres", "Tractor Tire", 2, 8000.0, 16000.0, ten_days_ago),
+        ("Patel Auto Parts", "Clutch Wire", 15, 100.0, 1500.0, five_days_ago),
+        ("Patel Auto Parts", "Brake Shoe", 12, 180.0, 2160.0, five_days_ago),
+    ]
+    cur.executemany(
         """
         INSERT INTO vendor_logs (vendor_name, item_name, qty, unit_cost, total_paid, created_at)
-        VALUES ('Gupta Spares', 'Motul Engine Oil', 10, 300.0, 3000.0, ?)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (ten_days_ago,),
+        vendor_rows,
     )
 
+    # 5. Saved Voice & Accent Dictionary
     accents = [
         ("motal mobil", "Motul Engine Oil", "inventory"),
         ("motul oil", "Motul Engine Oil", "inventory"),
@@ -210,29 +201,34 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
         accents,
     )
 
+    # 6. Owner Voiceprint Settings
     cur.executemany(
         "INSERT INTO voice_settings (key, value) VALUES (?, ?)",
         [
             ("owner_name", "Raju Ustaad"),
             ("voiceprint_locked", "true"),
+            ("wake_word", "Hey Ustaad"),
             ("preferred_language", "hi-IN / en-IN (Hinglish)"),
         ],
     )
 
 
 def get_full_state(person_filter: Optional[str] = None) -> Dict[str, Any]:
+    init_db(force_reset=False)
     conn = get_conn()
-    cur = conn.cursor()
+    try:
+        cur = conn.cursor()
+        inventory = [dict(r) for r in cur.execute("SELECT * FROM sellable_inventory ORDER BY category, name")]
+        tools = [dict(r) for r in cur.execute("SELECT * FROM working_shop_tools ORDER BY id DESC")]
+        customers = [dict(r) for r in cur.execute("SELECT * FROM customers ORDER BY name, bike_number")]
+        vendor_logs = [dict(r) for r in cur.execute("SELECT * FROM vendor_logs ORDER BY id DESC")]
+        accents = [dict(r) for r in cur.execute("SELECT * FROM accent_profile ORDER BY id DESC")]
+        settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM voice_settings")}
 
-    inventory = [dict(r) for r in cur.execute("SELECT * FROM sellable_inventory ORDER BY category, name")]
-    tools = [dict(r) for r in cur.execute("SELECT * FROM working_shop_tools ORDER BY id DESC")]
-    customers = [dict(r) for r in cur.execute("SELECT * FROM customers ORDER BY name, bike_number")]
-    vendor_logs = [dict(r) for r in cur.execute("SELECT * FROM vendor_logs ORDER BY id DESC")]
-    accents = [dict(r) for r in cur.execute("SELECT * FROM accent_profile ORDER BY id DESC")]
-    settings = {r["key"]: r["value"] for r in cur.execute("SELECT key, value FROM voice_settings")}
-
-    raw_cards = [dict(r) for r in cur.execute("SELECT * FROM job_cards ORDER BY id DESC")]
-    all_items = [dict(r) for r in cur.execute("SELECT * FROM job_items ORDER BY id ASC")]
+        raw_cards = [dict(r) for r in cur.execute("SELECT * FROM job_cards ORDER BY id DESC")]
+        all_items = [dict(r) for r in cur.execute("SELECT * FROM job_items ORDER BY id ASC")]
+    finally:
+        conn.close()
 
     items_by_card: Dict[int, List[Dict[str, Any]]] = {}
     for item in all_items:
@@ -243,7 +239,6 @@ def get_full_state(person_filter: Optional[str] = None) -> Dict[str, Any]:
         card["part_margin_total"] = round(sum(i["piece_margin"] for i in card["items"]), 2)
 
     analytics = compute_analytics(raw_cards, all_items, tools, vendor_logs, person_filter)
-    conn.close()
 
     return {
         "engine_mode": "Gemini Hybrid" if os.getenv("GEMINI_API_KEY") else "Local Hinglish Engine (Zero-Key Mode)",
@@ -299,12 +294,12 @@ def compute_analytics(
             "net_profit": round(net_profit, 2),
         }
 
-    # Separate keys for customers vs. vendors so matching names never collide
     people_summary: Dict[str, Dict[str, Any]] = {}
     for card in cards:
         cname = card["customer_name"]
+        key = f"customer:{cname.lower()}"
         entry = people_summary.setdefault(
-            f"customer:{cname.lower()}",
+            key,
             {"name": cname, "role": "Customer", "visits": 0, "total_billed": 0.0, "net_profit": 0.0},
         )
         entry["visits"] += 1
@@ -313,8 +308,9 @@ def compute_analytics(
 
     for v in vendor_logs:
         vname = v["vendor_name"]
+        key = f"vendor:{vname.lower()}"
         entry = people_summary.setdefault(
-            f"vendor:{vname.lower()}",
+            key,
             {"name": vname, "role": "B2B Vendor", "orders": 0, "total_purchased": 0.0},
         )
         entry["orders"] += 1
@@ -336,9 +332,10 @@ def compute_analytics(
 
     selected_person = None
     if person_filter:
-        for v in people_summary.values():
-            if person_filter.lower() in v["name"].lower():
-                selected_person = v
+        pf = person_filter.lower()
+        for entry in people_summary.values():
+            if pf in entry["name"].lower():
+                selected_person = entry
                 break
 
     return {
