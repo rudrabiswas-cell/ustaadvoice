@@ -47,7 +47,8 @@ def init_db(force_reset: bool = False) -> None:
                 name TEXT UNIQUE NOT NULL,
                 category TEXT NOT NULL,
                 stock_qty INTEGER NOT NULL DEFAULT 0,
-                unit_cost REAL NOT NULL DEFAULT 0.0
+                unit_cost REAL NOT NULL DEFAULT 0.0,
+                is_temp INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS working_shop_tools (
@@ -61,7 +62,8 @@ def init_db(force_reset: bool = False) -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
                 bike_number TEXT UNIQUE NOT NULL,
-                phone TEXT NOT NULL
+                phone TEXT NOT NULL,
+                is_temp INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS job_cards (
@@ -111,6 +113,14 @@ def init_db(force_reset: bool = False) -> None:
             """
         )
 
+        # Safe migration if upgrading an existing SQLite file
+        inv_cols = {r["name"] for r in cur.execute("PRAGMA table_info(sellable_inventory)")}
+        if "is_temp" not in inv_cols:
+            cur.execute("ALTER TABLE sellable_inventory ADD COLUMN is_temp INTEGER NOT NULL DEFAULT 0")
+        cust_cols = {r["name"] for r in cur.execute("PRAGMA table_info(customers)")}
+        if "is_temp" not in cust_cols:
+            cur.execute("ALTER TABLE customers ADD COLUMN is_temp INTEGER NOT NULL DEFAULT 0")
+
         cur.execute("SELECT COUNT(*) AS cnt FROM sellable_inventory")
         if cur.fetchone()["cnt"] == 0:
             seed_demo_data(conn)
@@ -126,18 +136,18 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
     five_days_ago = (now - timedelta(days=5)).isoformat(timespec="seconds")
     ten_days_ago = (now - timedelta(days=10)).isoformat(timespec="seconds")
 
-    # 1. Sellable Inventory (Pre-loaded catalog; zero bills on startup)
+    # 1. Sellable Inventory (Pre-loaded catalog; zero starting bills)
     inventory_rows = [
-        ("Motul Engine Oil", "Engine Oils", 10, 300.0),
-        ("Castrol Oil", "Engine Oils", 8, 280.0),
-        ("Small MRF Tire", "Small Tire", 5, 1000.0),
-        ("Big Rear Tire", "Big Tire", 4, 2200.0),
-        ("Tractor Tire", "Tractor Tire", 2, 8000.0),
-        ("Clutch Wire", "Spare Parts", 15, 100.0),
-        ("Brake Shoe", "Spare Parts", 12, 180.0),
+        ("Motul Engine Oil", "Engine Oils", 10, 300.0, 0),
+        ("Castrol Oil", "Engine Oils", 8, 280.0, 0),
+        ("Small MRF Tire", "Small Tire", 5, 1000.0, 0),
+        ("Big Rear Tire", "Big Tire", 4, 2200.0, 0),
+        ("Tractor Tire", "Tractor Tire", 2, 8000.0, 0),
+        ("Clutch Wire", "Spare Parts", 15, 100.0, 0),
+        ("Brake Shoe", "Spare Parts", 12, 180.0, 0),
     ]
     cur.executemany(
-        "INSERT INTO sellable_inventory (name, category, stock_qty, unit_cost) VALUES (?, ?, ?, ?)",
+        "INSERT INTO sellable_inventory (name, category, stock_qty, unit_cost, is_temp) VALUES (?, ?, ?, ?, ?)",
         inventory_rows,
     )
 
@@ -149,13 +159,13 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
 
     # 3. Customers (Includes two 'Ramesh' profiles for duplicate-name clarification)
     customers = [
-        ("Ramesh", "Pulsar 4412", "+91-9876543210"),
-        ("Ramesh", "Splendor 8810", "+91-9811122334"),
-        ("Vikram", "Activa 1904", "+91-9900112233"),
-        ("Suresh", "Bullet 7701", "+91-9822334455"),
+        ("Ramesh", "Pulsar 4412", "+91-9876543210", 0),
+        ("Ramesh", "Splendor 8810", "+91-9811122334", 0),
+        ("Vikram", "Activa 1904", "+91-9900112233", 0),
+        ("Suresh", "Bullet 7701", "+91-9822334455", 0),
     ]
     cur.executemany(
-        "INSERT INTO customers (name, bike_number, phone) VALUES (?, ?, ?)",
+        "INSERT INTO customers (name, bike_number, phone, is_temp) VALUES (?, ?, ?, ?)",
         customers,
     )
 
@@ -187,9 +197,11 @@ def seed_demo_data(conn: sqlite3.Connection) -> None:
         ("chota mrf", "Small MRF Tire", "inventory"),
         ("small mrf tayar", "Small MRF Tire", "inventory"),
         ("bada tayar", "Big Rear Tire", "inventory"),
+        ("bada tyre", "Big Rear Tire", "inventory"),
         ("traktar tayar", "Tractor Tire", "inventory"),
         ("tractor tyre", "Tractor Tire", "inventory"),
         ("klach taar", "Clutch Wire", "inventory"),
+        ("brake show", "Brake Shoe", "inventory"),
         ("pana", "Wrench Set", "tool"),
         ("paana", "Wrench Set", "tool"),
         ("wrench", "Wrench Set", "tool"),
@@ -250,6 +262,8 @@ def get_full_state(person_filter: Optional[str] = None) -> Dict[str, Any]:
         "vendor_logs": vendor_logs,
         "accent_profile": accents,
         "voice_settings": settings,
+        "temp_items": [i for i in inventory if i.get("is_temp")],
+        "temp_customers": [c for c in customers if c.get("is_temp")],
         "analytics": analytics,
     }
 
