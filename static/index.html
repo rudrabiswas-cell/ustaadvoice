@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f59e0b" />
   <link rel="manifest" href="/manifest.json" />
-  <title>UstaadVoice — Always-On Voice Garage Assistant</title>
+  <title>UstaadVoice — Voice-First Garage Workspace</title>
   <style>
     :root { --bg:#090d16; --surface:#111827; --s2:#1a2438; --border:#263248; --text:#f3f4f6; --muted:#9ca3af; --amber:#f59e0b; --green:#10b981; --red:#ef4444; --blue:#3b82f6; --r:14px; }
     * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; padding-bottom:40px; }
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.45; padding-bottom:44px; }
     button { cursor:pointer; font:inherit; border:none; border-radius:9px; transition:0.15s; }
     button:active { transform:scale(0.98); }
-    input,select { font:inherit; background:#0b1220; color:var(--text); border:1px solid var(--border); border-radius:9px; padding:9px 11px; }
+    input,select { font:inherit; background:#0b1220; color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px 10px; }
     input:focus,select:focus { outline:2px solid var(--amber); border-color:transparent; }
 
     .topbar { position:sticky; top:0; z-index:30; background:rgba(9,13,22,0.95); backdrop-filter:blur(8px); border-bottom:1px solid var(--border); padding:10px 16px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
@@ -24,76 +24,69 @@
     .badge.red { background:rgba(239,68,68,0.16); color:#f87171; border-color:rgba(239,68,68,0.4); }
     .badge.blue { background:rgba(59,130,246,0.16); color:#60a5fa; border-color:rgba(59,130,246,0.4); }
 
-    .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .controls { display:flex; flex-wrap:wrap; gap:7px; align-items:center; }
     .btn { padding:7px 11px; font-size:12px; font-weight:600; background:var(--s2); color:var(--text); border:1px solid var(--border); }
     .btn:hover { border-color:var(--amber); }
     .btn.primary { background:var(--amber); color:#090d16; border-color:var(--amber); }
     .btn.danger { background:rgba(239,68,68,0.16); color:#fca5a5; border-color:rgba(239,68,68,0.45); }
 
-    .container { max-width:1380px; margin:0 auto; padding:16px; }
+    .container { max-width:1320px; margin:0 auto; padding:16px; }
     .hero { background:radial-gradient(circle at top center,rgba(16,185,129,0.12),var(--surface) 62%); border:1px solid var(--border); border-radius:var(--r); padding:18px 16px; margin-bottom:16px; display:flex; flex-direction:column; align-items:center; gap:12px; }
-    .orb { width:114px; height:114px; border-radius:50%; background:linear-gradient(135deg,#f59e0b,#ea580c); color:#090d16; font-weight:800; font-size:13px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:3px solid rgba(255,255,255,0.22); text-align:center; padding:6px; }
+    .orb { width:112px; height:112px; border-radius:50%; background:linear-gradient(135deg,#f59e0b,#ea580c); color:#090d16; font-weight:800; font-size:13px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:3px solid rgba(255,255,255,0.22); text-align:center; padding:6px; }
     .orb.standby { background:linear-gradient(135deg,#10b981,#059669); color:#052e16; animation:breathe 2.2s infinite; }
     .orb.awake { background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; animation:pulse 1s infinite; }
     @keyframes breathe { 0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,0.5);} 50%{box-shadow:0 0 0 18px rgba(16,185,129,0);} }
     @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(239,68,68,0.7);} 70%{box-shadow:0 0 0 22px rgba(239,68,68,0);} 100%{box-shadow:0 0 0 0 rgba(239,68,68,0);} }
 
     .status-strip { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; }
-    .transcript { width:100%; max-width:840px; text-align:center; font-size:14px; color:#93c5fd; min-height:22px; font-style:italic; }
+    .transcript { width:100%; max-width:840px; text-align:center; font-size:14px; color:#93c5fd; min-height:20px; font-style:italic; }
     .reply-box { width:100%; padding:13px; border-radius:10px; background:#0d1526; border:1px solid var(--border); display:flex; flex-direction:column; gap:8px; }
     .reply-head { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; color:var(--muted); flex-wrap:wrap; }
     .reply-text { font-size:16px; font-weight:600; color:#fef3c7; }
     .alerts-row { display:flex; flex-wrap:wrap; gap:6px; }
     .clarify-bar { margin-top:4px; padding:10px; border-radius:8px; background:rgba(245,158,11,0.14); border:1px solid var(--amber); display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 
-    .fallback { width:100%; border-top:1px solid var(--border); padding-top:12px; display:flex; flex-direction:column; gap:9px; }
+    .fallback { width:100%; border-top:1px solid var(--border); padding-top:11px; display:flex; flex-direction:column; gap:8px; }
     .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
-    .cmd-input { flex:1; min-width:210px; font-size:14px; }
-    .chips { display:flex; flex-wrap:wrap; gap:7px; }
-    .chip { font-size:12px; padding:6px 10px; border-radius:999px; background:var(--s2); color:#d1d5db; border:1px solid var(--border); }
+    .cmd-input { flex:1; min-width:200px; font-size:14px; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .chip { font-size:12px; padding:5px 10px; border-radius:999px; background:var(--s2); color:#d1d5db; border:1px solid var(--border); }
     .chip:hover { border-color:var(--amber); color:#fff; }
 
-    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
-    @media (max-width:960px) { .grid { grid-template-columns:1fr; } }
-    .panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:15px; display:flex; flex-direction:column; gap:11px; transition:0.25s; }
-    .panel.highlight { border-color:var(--amber); box-shadow:0 0 0 1px var(--amber),0 0 20px rgba(245,158,11,0.15); }
-    .panel-title { display:flex; justify-content:space-between; align-items:center; font-size:15px; font-weight:700; border-bottom:1px solid var(--border); padding-bottom:8px; gap:8px; }
+    /* Dynamic Voice-Opened Workspace */
+    .stage { display:flex; flex-direction:column; gap:14px; }
+    .split { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; }
+    @media (max-width:900px) { .split { grid-template-columns:1fr; } }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:15px; display:flex; flex-direction:column; gap:11px; }
+    .panel-title { display:flex; justify-content:space-between; align-items:center; font-size:15px; font-weight:700; border-bottom:1px solid var(--border); padding-bottom:8px; gap:8px; flex-wrap:wrap; }
     .subhead { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted); }
 
     .table-wrap { overflow-x:auto; }
     table { width:100%; border-collapse:collapse; font-size:13px; }
     th,td { text-align:left; padding:7px 6px; border-bottom:1px solid #1f2937; }
     th { color:var(--muted); font-size:12px; }
-    tr.loss-row { background:rgba(239,68,68,0.12); }
 
-    .job-list { display:flex; flex-direction:column; gap:10px; max-height:420px; overflow-y:auto; }
-    .job-card { background:var(--s2); border:1px solid var(--border); border-radius:10px; padding:11px; }
-    .job-card.open { border-left:4px solid var(--amber); }
-    .job-card.closed { border-left:4px solid var(--green); opacity:0.9; }
-    .job-top,.job-item { display:flex; justify-content:space-between; align-items:center; gap:8px; }
-    .job-top { margin-bottom:6px; }
-    .job-item { font-size:13px; padding:5px 0; border-top:1px dashed #2d3a54; }
+    /* Green/Red Live Stock & Bill Movement Highlights */
+    .hl-green { background:rgba(16,185,129,0.22) !important; border-left:3px solid var(--green); }
+    .hl-red { background:rgba(239,68,68,0.22) !important; border-left:3px solid var(--red); }
 
-    .tabs { display:flex; flex-wrap:wrap; gap:6px; }
-    .tab-btn { padding:6px 10px; font-size:12px; font-weight:600; background:var(--s2); color:var(--muted); border:1px solid var(--border); }
-    .tab-btn.active { background:var(--amber); color:#090d16; border-color:var(--amber); }
+    .bill-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px; border-radius:8px; background:var(--s2); border:1px solid var(--border); font-size:13px; }
     .kpi-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
     @media (max-width:560px) { .kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-    .kpi { background:var(--s2); border:1px solid var(--border); border-radius:10px; padding:10px; }
+    .kpi { background:var(--s2); border:1px solid var(--border); border-radius:10px; padding:11px; }
     .kpi-label { font-size:11px; color:var(--muted); }
-    .kpi-val { font-size:18px; font-weight:800; margin-top:2px; }
+    .kpi-val { font-size:19px; font-weight:800; margin-top:2px; }
     .pos { color:#34d399; } .neg { color:#f87171; } .warn { color:#fbbf24; }
 
-    .person-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
-    @media (max-width:560px) { .person-grid { grid-template-columns:1fr; } }
-    .person-card { background:var(--s2); border:1px solid var(--border); border-radius:10px; padding:10px; text-align:left; color:var(--text); }
-    .person-card:hover { border-color:var(--amber); }
+    .home-hint { text-align:center; padding:26px 16px; background:var(--surface); border:1px dashed var(--border); border-radius:var(--r); color:var(--muted); font-size:14px; }
+    .manual-row { display:grid; grid-template-columns:1.5fr 1fr 0.7fr 0.8fr auto; gap:6px; align-items:center; padding:6px 0; border-bottom:1px solid #1f2937; }
+    @media (max-width:720px) { .manual-row { grid-template-columns:1fr 1fr; } }
 
     .modal-bg { position:fixed; inset:0; background:rgba(0,0,0,0.72); display:none; place-items:center; z-index:50; padding:16px; }
     .modal-bg.open { display:grid; }
-    .modal { background:var(--surface); border:1px solid var(--border); border-radius:14px; width:100%; max-width:560px; max-height:88vh; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:12px; }
+    .modal { background:var(--surface); border:1px solid var(--border); border-radius:14px; width:100%; max-width:540px; max-height:88vh; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:12px; }
     .modal-head { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px; }
-    .accent-item { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:var(--s2); border-radius:8px; font-size:13px; }
+    .accent-item { display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:var(--s2); border-radius:8px; font-size:13px; }
     .upi-box { background:#064e3b; border:1px solid #10b981; border-radius:10px; padding:11px; font-family:monospace; font-size:12px; word-break:break-all; color:#d1fae5; }
   </style>
 </head>
@@ -103,15 +96,17 @@
       <div class="logo">UV</div>
       <div>
         <h1>UstaadVoice</h1>
-        <span id="engineBadge" class="badge">Loading Local Engine...</span>
+        <span id="engineBadge" class="badge">Loading...</span>
       </div>
     </div>
     <div class="controls">
-      <select id="langSelect" title="Speech Language" onchange="restartIfActive()">
+      <select id="langSelect" onchange="restartIfActive()">
         <option value="en-IN">Hinglish (en-IN)</option>
         <option value="hi-IN">Hindi (hi-IN)</option>
       </select>
-      <button class="btn" onclick="openAccentModal()">Voice &amp; Accent Memory</button>
+      <button class="btn" onclick="runDemo('Tutorial shuru karo')">Tutorial</button>
+      <button class="btn" onclick="runDemo('Manual mode kholo')">Manual Mode</button>
+      <button class="btn" onclick="openAccentModal()">Accents</button>
       <button class="btn danger" onclick="resetDemo()">Reset Demo</button>
     </div>
   </header>
@@ -124,14 +119,14 @@
       </button>
 
       <div class="status-strip">
-        <span id="shiftBadge" class="badge amber">Tap Orb Once to Start Always-On Listening</span>
+        <span id="shiftBadge" class="badge amber">Tap Orb Once — Plays Voice Tutorial &amp; Starts Shift</span>
         <span class="badge">Auto Audio Reply: ON</span>
-        <span class="badge blue">Acoustic Filter: Active</span>
+        <span id="activeBillBadge" class="badge blue" style="display:none;"></span>
         <button id="stopShiftBtn" class="btn danger" style="display:none;padding:4px 10px;font-size:11px;" onclick="stopShift()">Pause Shift</button>
       </div>
 
       <div id="liveTranscript" class="transcript">
-        Tap "START SHIFT" once — then say "Amit ka naya khata kholo", "Kuch naya sikho", or "Shift band kar do".
+        Workspace stays clean until you speak. Say "Ramesh ka khata kholo", "Inventory dikhao", or "Aaj ka profit".
       </div>
 
       <div class="reply-box">
@@ -139,82 +134,44 @@
           <span id="ownerStatus">Owner Voiceprint: Loading...</span>
           <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="speakText(lastSpoken)">Replay Audio</button>
         </div>
-        <div id="replyText" class="reply-text">Ready. Every command speaks aloud AND displays on screen automatically.</div>
+        <div id="replyText" class="reply-text">Ready. Tap START SHIFT for the voice tutorial, or speak/type any command below.</div>
         <div id="alertsRow" class="alerts-row"></div>
         <div id="clarifyBar" class="clarify-bar" style="display:none;"></div>
       </div>
 
       <div class="fallback">
-        <div class="subhead">Keyboard &amp; Demo Shortcuts (Typed Text Never Triggers Noise Guard)</div>
         <div class="row">
-          <input id="cmdInput" class="cmd-input" type="text" placeholder='Type Hinglish command (e.g., "Amit ka naya khata kholo")' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
-          <button class="btn primary" style="padding:9px 16px;" onclick="sendCommand(null,false,'text',false)">Run Text</button>
-          <button class="btn" onclick="testNoiseDemo()">Test Loud Noise Spike</button>
+          <input id="cmdInput" class="cmd-input" type="text" placeholder='Speak or type Hinglish (e.g., "Suresh ka bill kholo, Motul oil dalo 250 mein")' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
+          <button class="btn primary" style="padding:8px 15px;" onclick="sendCommand(null,false,'text',false)">Run</button>
+          <button class="btn" onclick="testNoiseDemo()">Test Noise</button>
         </div>
         <div class="chips">
-          <button class="chip" onclick="runDemo('Gupta Spares se 10 small MRF tire aaya 10,000 mein, aur naya wrench set liya 800 ka')">1. B2B Stock + Wrench</button>
-          <button class="chip" onclick="runDemo('Amit ke Honda 5544 ka naya khata kholo')">2. New Customer Khata</button>
-          <button class="chip" onclick="runDemo('Ramesh ke Pulsar 4412 ka bill kholo. Ek small MRF tire lagao 1,200 mein, aur Motul oil 250 mein')">3. B2C Bill + Piece Loss</button>
-          <button class="chip" onclick="runDemo('4412 ke bill mein wrench add karo')">4. Block Tool Sale</button>
-          <button class="chip" onclick="runDemo('4412 ka khata band kar do, 200 labor jodo')">5. Close + UPI Receipt</button>
-          <button class="chip" onclick="runDemo('Aaj ka profit, mahine ka profit, Ramesh ka hisaab aur piece loss dikhao')">6. End-of-Day P&amp;L</button>
-          <button class="chip" onclick="runDemo('Kuch naya sikho')">7. Teach Custom Command</button>
+          <button class="chip" onclick="runDemo('Gupta Spares se 10 Spark Plug aaya 1000 mein, aur wrench set liya 800 ka')">B2B + New Item</button>
+          <button class="chip" onclick="runDemo('Ramesh ke Pulsar 4412 ka bill kholo, bada tyre lagao 2500 mein')">Ramesh Bill + Tire</button>
+          <button class="chip" onclick="runDemo('Ramesh ka bill band karo')">Switch Bike</button>
+          <button class="chip" onclick="runDemo('Suresh ka bill kholo, Motul oil lagao 250 mein, 200 labor likho')">Suresh + Loss + Labor</button>
+          <button class="chip" onclick="runDemo('Suresh ka khata band karo')">Close Suresh Khata</button>
+          <button class="chip" onclick="runDemo('Suresh ke bill se Motul oil hatao')">Reverse Item</button>
+          <button class="chip" onclick="runDemo('Motul oil kis vendor se aaya')">B2B Source</button>
+          <button class="chip" onclick="runDemo('Aaj ka profit dikhao')">Day Profit</button>
+          <button class="chip" onclick="runDemo('Inventory dikhao')">Inventory</button>
         </div>
       </div>
     </section>
 
-    <section class="grid">
-      <article id="panel-inventory" class="panel">
-        <div class="panel-title"><span>1. Sellable Inventory vs. Working Shop Tools</span><span class="badge blue">Cost &amp; Expense Split</span></div>
-        <div class="subhead">Sellable Parts (Cost of Goods)</div>
-        <div class="table-wrap"><table><thead><tr><th>Item</th><th>Category</th><th>Stock</th><th>Unit Cost</th></tr></thead><tbody id="inventoryBody"></tbody></table></div>
-        <div class="subhead">Non-Sellable Working Shop Tools (Blocked from Customer Bills)</div>
-        <div class="table-wrap"><table><thead><tr><th>Tool Name</th><th>Expense</th><th>Logged</th></tr></thead><tbody id="toolsBody"></tbody></table></div>
-      </article>
-
-      <article id="panel-jobs" class="panel">
-        <div class="panel-title"><span>2. B2C Garage Job Cards</span><span class="badge amber">Real-Time Piece Profit/Loss</span></div>
-        <div id="jobsList" class="job-list"></div>
-      </article>
-
-      <article id="panel-analytics" class="panel">
-        <div class="panel-title">
-          <span>3. End-of-Day Audio &amp; Visual P&amp;L Hub</span>
-          <button class="btn" style="padding:4px 8px;font-size:11px;" onclick="runDemo('Aaj ka profit, mahine ka profit aur piece loss dikhao')">Announce P&amp;L</button>
-        </div>
-        <div class="tabs">
-          <button class="tab-btn active" data-tab="day" onclick="setAnalyticsTab('day')">Profit of the Day</button>
-          <button class="tab-btn" data-tab="month" onclick="setAnalyticsTab('month')">Profit of the Month</button>
-          <button class="tab-btn" data-tab="people" onclick="setAnalyticsTab('people')">Single-Person Profit</button>
-          <button class="tab-btn" data-tab="pieces" onclick="setAnalyticsTab('pieces')">Piece Cost &amp; Loss</button>
-        </div>
-        <div id="analyticsContent"></div>
-      </article>
-
-      <article id="panel-vendors" class="panel">
-        <div class="panel-title"><span>4. B2B Wholesale Vendor Log</span><span class="badge">Restock History</span></div>
-        <div class="table-wrap"><table><thead><tr><th>Vendor</th><th>Item</th><th>Qty</th><th>Unit Cost</th><th>Total Paid</th></tr></thead><tbody id="vendorsBody"></tbody></table></div>
-      </article>
-    </section>
+    <!-- Dynamic Voice-Opened Stage (Only renders what you asked for!) -->
+    <section id="workspaceStage" class="stage"></section>
   </main>
 
   <div id="accentModal" class="modal-bg" onclick="if(event.target===this) closeModal('accentModal')">
     <div class="modal">
       <div class="modal-head"><strong>Saved Voice &amp; Accent Memory</strong><button class="btn" onclick="closeModal('accentModal')">Close</button></div>
-      <div class="subhead">Owner Voiceprint Lock</div>
       <div class="row">
-        <input id="ownerNameInput" type="text" placeholder="Owner name" style="flex:1" />
-        <select id="voiceLockSelect"><option value="true">Voiceprint Lock: ON</option><option value="false">Voiceprint Lock: OFF</option></select>
-        <button class="btn primary" onclick="saveVoiceProfile()">Save</button>
-      </div>
-      <div class="subhead">Teach New Hinglish / Custom Command</div>
-      <div class="row">
-        <input id="spokenPhraseInput" type="text" placeholder="Spoken (e.g., dukaan band)" style="flex:1" />
-        <input id="canonicalInput" type="text" placeholder="Maps to (e.g., shift band)" style="flex:1" />
-        <select id="targetTypeSelect"><option value="inventory">Sellable Part</option><option value="tool">Shop Tool</option><option value="command">Custom Command</option></select>
+        <input id="spokenPhraseInput" type="text" placeholder="Spoken (e.g., kala tel)" style="flex:1" />
+        <input id="canonicalInput" type="text" placeholder="Maps to (e.g., Motul Engine Oil)" style="flex:1" />
+        <select id="targetTypeSelect"><option value="inventory">Part</option><option value="tool">Tool</option><option value="command">Command</option></select>
         <button class="btn primary" onclick="addAccent()">Add</button>
       </div>
-      <div class="subhead">Saved Accent &amp; Command Dictionary</div>
       <div id="accentList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
   </div>
@@ -227,18 +184,19 @@
   </div>
 
   <script>
-    let appState = null, activeTab = "day", lastSpoken = "Ready. Say Hey Ustaad to begin.";
+    let appState = null, currentView = { view: "home" }, activeBillId = null;
+    let lastSpoken = "Ready. Tap Start Shift to begin.";
     let recognition = null, shiftActive = false, awaitingCommand = false, isSpeaking = false;
-    let wakeTimeout = null, restartTimer = null;
+    let wakeTimeout = null, restartTimer = null, tutorialPlayed = false;
     let pendingNoise = null, pendingCustomer = null, teachContext = null;
 
     const WAKE_RE = /(?:hey|oye|hello|hi|ok|okay|suno|sun|हे|ओए)?\s*(?:ustaad|ustad|ustadh|start|star|उस्ताद)/i;
-    const GARAGE_INTENT_RE = /(?:bill|khata|kholo|naya|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|mahine|aaj|labor|labour|band|ban|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|honda|save|restock|aaya|liya|kharida|likho|shift|shiv|sikho|sikhiye|sikhao|learn|teach|stop|pause|खाता|खोलो|बंद|शिफ्ट|शिव|प्रॉफिट|हिसाब|सीखो|सीखिए|नया|रमेश|टायर|मोबिल|पाना)/i;
+    const GARAGE_INTENT_RE = /(?:bill|khata|kholo|naya|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|padho|mahine|aaj|labor|labour|band|ban|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|honda|save|restock|aaya|liya|kharida|likho|lagao|dalo|daalo|shift|shiv|sikho|sikhiye|sikhao|undo|reverse|hatao|nikalo|remove|vendor|kahan|kisse|inventory|stock|catalog|kam|bacha|rate|tutorial|help|madad|manual|खाता|बिल|खोलो|बंद|शिफ्ट|शिव|प्रॉफिट|हिसाब|सीखो|सीखिए|नया|रमेश|सुरेश|टायर|मोबिल|पाना|हटाओ|इन्वेंटरी|मैनुअल)/i;
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     const rs = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
-    function playChime(freq = 720) {
+    function playChime(freq = 760) {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
         const o = ctx.createOscillator(), g = ctx.createGain();
@@ -253,8 +211,7 @@
       const res = await fetch(url, options);
       const raw = await res.text();
       let data = {};
-      try { data = raw ? JSON.parse(raw) : {}; }
-      catch (_) { throw new Error(`HTTP ${res.status}: ${raw.slice(0, 100)}`); }
+      try { data = raw ? JSON.parse(raw) : {}; } catch (_) { throw new Error(`HTTP ${res.status}`); }
       if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
       return data;
     }
@@ -269,17 +226,11 @@
         badge.className = "badge amber";
         badge.textContent = "Shift Paused — Tap Orb to Start Always-On Listening";
         stopBtn.style.display = "none";
-      } else if (teachContext) {
+      } else if (teachContext || awaitingCommand || pendingNoise || pendingCustomer) {
         orb.classList.add("awake");
-        lbl.textContent = "LEARNING...";
+        lbl.textContent = teachContext ? "LEARNING..." : "LISTENING...";
         badge.className = "badge red";
-        badge.textContent = "Interactive Voice Learning Active — Speak Your Reply";
-        stopBtn.style.display = "inline-block";
-      } else if (awaitingCommand || pendingNoise || pendingCustomer) {
-        orb.classList.add("awake");
-        lbl.textContent = "LISTENING...";
-        badge.className = "badge red";
-        badge.textContent = "Awake — Speak Your Command Now";
+        badge.textContent = teachContext ? "Voice Learning Active — Speak Reply" : "Awake — Speak Your Command";
         stopBtn.style.display = "inline-block";
       } else {
         orb.classList.add("standby");
@@ -288,51 +239,50 @@
         badge.textContent = 'Always-On Shift Active · Say "Hey Ustaad" or Command';
         stopBtn.style.display = "inline-block";
       }
+
+      const ab = document.getElementById("activeBillBadge");
+      if (activeBillId && appState) {
+        const c = appState.job_cards.find((x) => x.id === activeBillId);
+        if (c) { ab.style.display = "inline-block"; ab.textContent = `Active Bill: ${c.customer_name} (${c.bike_number})`; }
+      } else { ab.style.display = "none"; }
     }
 
     function speakText(text, preventRestart = false) {
       if (!text) return;
       lastSpoken = text;
       if (!("speechSynthesis" in window)) return;
-
-      isSpeaking = true;
-      clearTimeout(restartTimer);
+      isSpeaking = true; clearTimeout(restartTimer);
       if (recognition) { try { recognition.abort(); } catch (_) {} }
       window.speechSynthesis.cancel();
-
       const u = new SpeechSynthesisUtterance(text);
       u.lang = document.getElementById("langSelect").value || "en-IN";
-      u.rate = 1.02;
-
+      u.rate = 1.03;
       let done = false;
-      const resume = () => {
-        if (done) return;
-        done = true;
-        isSpeaking = false;
-        if (shiftActive && !preventRestart) restartTimer = setTimeout(startMicLoop, 400);
-      };
+      const resume = () => { if (done) return; done = true; isSpeaking = false; if (shiftActive && !preventRestart) restartTimer = setTimeout(startMicLoop, 380); };
       u.onend = resume; u.onerror = resume;
-      setTimeout(resume, Math.min(14000, Math.max(2500, text.length * 75)));
+      setTimeout(resume, Math.min(18000, Math.max(2500, text.length * 75)));
       window.speechSynthesis.speak(u);
     }
 
     function handleOrbTap() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) {
-        setReply("Live mic needs Chrome or Edge. Use the text box or quick chips below.", [{ type:"warning", text:"Mic unavailable in this browser" }]);
-        return;
+      if (!SR) { setReply("Live mic needs Chrome or Edge. Use text or chips below.", [{ type:"warning", text:"Mic unavailable" }]); return; }
+      const firstStart = !shiftActive && !tutorialPlayed;
+      shiftActive = true; awaitingCommand = true; playChime(820);
+      if (firstStart) {
+        tutorialPlayed = true;
+        sendCommand("Tutorial shuru karo", false, "text", false);
+      } else {
+        document.getElementById("liveTranscript").textContent = "Listening! Speak any Hinglish command...";
+        startMicLoop(); updateOrbUI();
       }
-      shiftActive = true; awaitingCommand = true;
-      playChime(820);
-      document.getElementById("liveTranscript").textContent = 'Listening! Speak any Hinglish command now...';
-      startMicLoop(); updateOrbUI();
     }
 
     function stopShift() {
       shiftActive = false; awaitingCommand = false; teachContext = null;
       clearTimeout(wakeTimeout); clearTimeout(restartTimer);
       if (recognition) { recognition.onend = null; try { recognition.abort(); } catch (_) {} }
-      document.getElementById("liveTranscript").textContent = 'Shift paused. Tap "START SHIFT" to resume hands-free mode.';
+      document.getElementById("liveTranscript").textContent = 'Shift paused. Tap "START SHIFT" to resume.';
       updateOrbUI();
     }
 
@@ -343,328 +293,296 @@
       if (!SR || !shiftActive || isSpeaking) return;
       clearTimeout(restartTimer);
       if (recognition) { recognition.onend = null; try { recognition.abort(); } catch (_) {} }
-
       recognition = new SR();
       recognition.lang = document.getElementById("langSelect").value || "en-IN";
-      recognition.continuous = false;
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
+      recognition.continuous = false; recognition.interimResults = true;
 
       recognition.onresult = (event) => {
         let finalText = "", interimText = "", conf = 1;
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const r = event.results[i];
-          if (r.isFinal) { finalText += r[0].transcript; conf = r[0].confidence || 1; }
-          else { interimText += r[0].transcript; }
+          if (r.isFinal) { finalText += r[0].transcript; conf = r[0].confidence || 1; } else { interimText += r[0].transcript; }
         }
         if (interimText) document.getElementById("liveTranscript").textContent = `Hearing: "${interimText.trim()}"...`;
         const spoken = finalText.trim();
         if (!spoken) return;
 
-        // 1. Active Interactive Voice Learning conversation (accepts any reply directly)
-        if (teachContext) {
-          document.getElementById("liveTranscript").textContent = `Learning reply: "${spoken}"`;
-          document.getElementById("cmdInput").value = spoken;
-          sendCommand(spoken, false, "voice", false);
-          return;
-        }
-        // 2. Pending Noise Guard price check
+        if (teachContext) { document.getElementById("cmdInput").value = spoken; sendCommand(spoken, false, "voice", false); return; }
         if (pendingNoise) {
-          const matchedOpt = (pendingNoise.options || []).find((o) => spoken.replace(/,/g, "").includes(String(o)));
-          if (matchedOpt) {
-            const p = pendingNoise; pendingNoise = null;
-            confirmNoiseOption(p, matchedOpt); return;
-          }
+          const opt = (pendingNoise.options || []).find((o) => spoken.replace(/,/g, "").includes(String(o)));
+          if (opt) { const p = pendingNoise; pendingNoise = null; confirmNoiseOption(p, opt); return; }
         }
-        // 3. Pending duplicate customer check
         if (pendingCustomer) {
-          const hit = (pendingCustomer.collisions || []).find((c) =>
-            c.bike_number.toLowerCase().split(" ").some((pt) => spoken.toLowerCase().includes(pt))
-          );
-          if (hit) {
-            const p = pendingCustomer; pendingCustomer = null;
-            confirmCustomerOption(p, hit); return;
-          }
+          const hit = (pendingCustomer.collisions || []).find((c) => c.bike_number.toLowerCase().split(" ").some((pt) => spoken.toLowerCase().includes(pt)));
+          if (hit) { const p = pendingCustomer; pendingCustomer = null; confirmCustomerOption(p, hit); return; }
         }
 
-        const hasWake = WAKE_RE.test(spoken);
-        const isGarageCmd = GARAGE_INTENT_RE.test(spoken);
-        const veryLowConfidence = conf > 0 && conf < 0.45;
-
+        const hasWake = WAKE_RE.test(spoken), isCmd = GARAGE_INTENT_RE.test(spoken), lowConf = conf > 0 && conf < 0.45;
         if (hasWake) {
           clearTimeout(wakeTimeout);
-          const afterWake = spoken.replace(WAKE_RE, "").replace(/^[\s,!.:-]+/, "").trim();
-          if (!afterWake) {
-            awaitingCommand = true; playChime(880);
-            document.getElementById("liveTranscript").textContent = `Wake word heard ("${spoken}") — speak now...`;
-            updateOrbUI(); speakText("Ji Ustaad, boliye!");
-            wakeTimeout = setTimeout(() => { awaitingCommand = false; updateOrbUI(); }, 18000);
-          } else {
-            awaitingCommand = false; updateOrbUI();
-            document.getElementById("liveTranscript").textContent = `Executing: "${spoken}"`;
-            document.getElementById("cmdInput").value = afterWake;
-            sendCommand(afterWake, false, "voice", veryLowConfidence);
-          }
-        } else if (awaitingCommand || isGarageCmd) {
+          const after = spoken.replace(WAKE_RE, "").replace(/^[\s,!.:-]+/, "").trim();
+          if (!after) { awaitingCommand = true; playChime(880); updateOrbUI(); speakText("Ji Ustaad, boliye!"); wakeTimeout = setTimeout(() => { awaitingCommand = false; updateOrbUI(); }, 18000); }
+          else { awaitingCommand = false; updateOrbUI(); document.getElementById("cmdInput").value = after; sendCommand(after, false, "voice", lowConf); }
+        } else if (awaitingCommand || isCmd) {
           clearTimeout(wakeTimeout); awaitingCommand = false; updateOrbUI();
-          document.getElementById("liveTranscript").textContent = `Executing: "${spoken}"`;
-          document.getElementById("cmdInput").value = spoken;
-          sendCommand(spoken, false, "voice", veryLowConfidence);
+          document.getElementById("cmdInput").value = spoken; sendCommand(spoken, false, "voice", lowConf);
         } else {
-          document.getElementById("liveTranscript").textContent = `Ignored chatter: "${spoken}" (Say "Hey Ustaad" or a garage command)`;
+          document.getElementById("liveTranscript").textContent = `Ignored chatter: "${spoken}"`;
         }
       };
-
-      recognition.onerror = (e) => {
-        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-          stopShift();
-          setReply("Microphone permission denied. Allow mic access in browser settings.", [{ type:"danger", text:"Mic permission blocked" }]);
-        }
-      };
+      recognition.onerror = (e) => { if (e.error === "not-allowed") { stopShift(); setReply("Mic permission blocked.", [{ type:"danger", text:"Allow mic access" }]); } };
       recognition.onend = () => { if (shiftActive && !isSpeaking) restartTimer = setTimeout(startMicLoop, 320); };
-
       try { recognition.start(); } catch (_) {}
       updateOrbUI();
     }
 
-    function runDemo(cmd) {
-      document.getElementById("cmdInput").value = cmd;
-      sendCommand(cmd, false, "text", false);
-    }
-
-    function testNoiseDemo() {
-      const cmd = "Ramesh ke Pulsar 4412 mein ek small MRF tire lagao 1200 mein";
-      document.getElementById("cmdInput").value = cmd;
-      sendCommand(cmd, false, "voice", true);
-    }
+    function runDemo(cmd) { document.getElementById("cmdInput").value = cmd; sendCommand(cmd, false, "text", false); }
+    function testNoiseDemo() { sendCommand("Ramesh ke Pulsar 4412 mein ek small MRF tire lagao 1200 mein", false, "voice", true); }
 
     async function sendCommand(overrideText = null, noiseConfirmed = false, inputMode = "text", loudDetected = false) {
       const text = (overrideText !== null ? overrideText : document.getElementById("cmdInput").value).trim();
       if (!text) return;
-
       document.getElementById("clarifyBar").style.display = "none";
       pendingNoise = null; pendingCustomer = null;
 
       try {
         const data = await safeFetch("/api/voice/command", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text,
-            simulate_noise: loudDetected,
-            noise_confirmed: noiseConfirmed,
-            input_mode: inputMode,
-            teach_context: teachContext,
-          }),
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, simulate_noise: loudDetected, noise_confirmed: noiseConfirmed, input_mode: inputMode, teach_context: teachContext, active_bill_id: activeBillId }),
         });
         appState = data.state;
         teachContext = data.teach_context || null;
+        if (data.ui_view) {
+          currentView = data.ui_view;
+          activeBillId = data.ui_view.view === "b2c_bill" ? data.ui_view.bill_id : (data.intent === "minimize_bill" ? null : activeBillId);
+        }
         renderAll();
-        highlightPanel(data.active_panel);
         setReply(data.spoken_reply, data.alerts || []);
 
-        if (data.status === "stop_shift") {
-          stopShift();
-          speakText(data.spoken_reply, true);
-          return;
-        }
-
+        if (data.status === "stop_shift") { stopShift(); speakText(data.spoken_reply, true); return; }
         speakText(data.spoken_reply, false);
 
-        if (data.status === "confirm_noise") {
-          pendingNoise = data; renderNoiseClarification(data);
-        } else if (data.status === "clarify_customer") {
-          pendingCustomer = data; renderCustomerClarification(data);
-        } else if (data.status === "teach_confirm_record") {
-          renderTeachButtons();
-        } else if (data.whatsapp_receipt) {
-          openReceiptModal(data.whatsapp_receipt);
-        } else if (data.intent === "analytics") {
-          setAnalyticsTab(data.state.analytics.selected_person ? "people" : "day");
-        }
+        if (data.status === "confirm_noise") { pendingNoise = data; renderNoiseClarification(data); }
+        else if (data.status === "clarify_customer") { pendingCustomer = data; renderCustomerClarification(data); }
+        else if (data.status === "teach_confirm_record") { renderTeachButtons(); }
+        else if (data.whatsapp_receipt) { openReceiptModal(data.whatsapp_receipt); }
         updateOrbUI();
-      } catch (err) {
-        setReply("Error: " + err.message, [{ type:"danger", text:err.message }]);
-      }
+      } catch (err) { setReply("Error: " + err.message, [{ type:"danger", text:err.message }]); }
     }
 
     function renderTeachButtons() {
-      const bar = document.getElementById("clarifyBar");
-      bar.style.display = "flex";
-      bar.innerHTML = `<strong style="color:#fbbf24;">Record as New Command? (Say "Haan" or "Naa"):</strong>`;
-      [["Haan, record karo", "Haan"], ["Naa, chhodo", "Naa"]].forEach(([lbl, val]) => {
-        const b = document.createElement("button");
-        b.className = val === "Haan" ? "btn primary" : "btn";
-        b.textContent = lbl;
-        b.onclick = () => sendCommand(val, false, "text", false);
-        bar.appendChild(b);
+      const bar = document.getElementById("clarifyBar"); bar.style.display = "flex";
+      bar.innerHTML = `<strong style="color:#fbbf24;">Record New Command? (Say "Haan" or "Naa"):</strong>`;
+      [["Haan", "Haan"], ["Naa", "Naa"]].forEach(([l, v]) => {
+        const b = document.createElement("button"); b.className = v === "Haan" ? "btn primary" : "btn"; b.textContent = l;
+        b.onclick = () => sendCommand(v, false, "text", false); bar.appendChild(b);
       });
     }
-
     function confirmNoiseOption(data, opt) {
-      const cleanOrig = data.original_text.replace(/(\d),(\d)/g, "$1$2");
-      const updated = opt === data.suspected_value ? data.original_text : cleanOrig.replace(new RegExp("\\b" + data.suspected_value + "\\b"), String(opt));
-      document.getElementById("cmdInput").value = updated;
+      const updated = opt === data.suspected_value ? data.original_text : data.original_text.replace(/(\d),(\d)/g, "$1$2").replace(new RegExp("\\b" + data.suspected_value + "\\b"), String(opt));
       sendCommand(updated, true, "voice", false);
     }
-
-    function confirmCustomerOption(data, c) {
-      const updated = `${c.bike_number} ${data.original_text}`;
-      document.getElementById("cmdInput").value = updated;
-      sendCommand(updated, true, "voice", false);
-    }
-
+    function confirmCustomerOption(data, c) { sendCommand(`${c.bike_number} ${data.original_text}`, true, "voice", false); }
     function renderNoiseClarification(data) {
-      const bar = document.getElementById("clarifyBar");
-      bar.style.display = "flex";
-      bar.innerHTML = `<strong style="color:#fbbf24;">Noise Guard — Say or Tap Amount:</strong>`;
-      (data.options || []).forEach((opt) => {
-        const b = document.createElement("button");
-        b.className = "btn primary"; b.textContent = `Confirm ${rs(opt)}`;
-        b.onclick = () => confirmNoiseOption(data, opt);
-        bar.appendChild(b);
-      });
+      const bar = document.getElementById("clarifyBar"); bar.style.display = "flex";
+      bar.innerHTML = `<strong style="color:#fbbf24;">Noise Guard — Say or Tap:</strong>`;
+      (data.options || []).forEach((opt) => { const b = document.createElement("button"); b.className = "btn primary"; b.textContent = rs(opt); b.onclick = () => confirmNoiseOption(data, opt); bar.appendChild(b); });
     }
-
     function renderCustomerClarification(data) {
-      const bar = document.getElementById("clarifyBar");
-      bar.style.display = "flex";
-      bar.innerHTML = `<strong style="color:#fbbf24;">Say or Tap Exact Bike:</strong>`;
-      (data.collisions || []).forEach((c) => {
-        const b = document.createElement("button");
-        b.className = "btn primary"; b.textContent = `${c.name} (${c.bike_number})`;
-        b.onclick = () => confirmCustomerOption(data, c);
-        bar.appendChild(b);
-      });
+      const bar = document.getElementById("clarifyBar"); bar.style.display = "flex";
+      bar.innerHTML = `<strong style="color:#fbbf24;">Say or Tap Bike:</strong>`;
+      (data.collisions || []).forEach((c) => { const b = document.createElement("button"); b.className = "btn primary"; b.textContent = `${c.name} (${c.bike_number})`; b.onclick = () => confirmCustomerOption(data, c); bar.appendChild(b); });
     }
-
     function setReply(text, alerts) {
       document.getElementById("replyText").textContent = text;
-      document.getElementById("alertsRow").innerHTML = (alerts || []).map((a) => {
-        const cls = a.type === "danger" ? "red" : a.type === "warning" ? "amber" : a.type === "info" ? "blue" : "";
-        return `<span class="badge ${cls}">${esc(a.text)}</span>`;
-      }).join("");
+      document.getElementById("alertsRow").innerHTML = (alerts || []).map((a) => `<span class="badge ${a.type==="danger"?"red":a.type==="warning"?"amber":a.type==="info"?"blue":""}">${esc(a.text)}</span>`).join("");
     }
 
-    function highlightPanel(key) {
-      ["inventory","jobs","analytics","vendors"].forEach((k) => {
-        const el = document.getElementById("panel-" + k);
-        if (el) el.classList.toggle("highlight", k === key);
-      });
-    }
-
-    function setAnalyticsTab(tab) {
-      activeTab = tab;
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-      renderAnalytics();
+    function renderInventoryTable(filter = "all", highlights = {}) {
+      const green = highlights.inv_green || [], red = highlights.inv_red || [];
+      let rows = appState.sellable_inventory;
+      if (filter === "low") rows = rows.filter((i) => i.stock_qty <= 5);
+      else if (filter !== "all") rows = rows.filter((i) => i.category.toLowerCase().includes(filter.toLowerCase()));
+      return `<div class="table-wrap"><table><thead><tr><th>Item</th><th>Category</th><th>Stock</th><th>Cost</th></tr></thead><tbody>${rows.map((it) => {
+        const cls = green.includes(it.name) ? "hl-green" : red.includes(it.name) ? "hl-red" : "";
+        const tmp = it.is_temp ? ` <span class="badge amber">TEMP</span>` : "";
+        return `<tr class="${cls}"><td><strong>${esc(it.name)}</strong>${tmp}</td><td><span class="badge blue">${esc(it.category)}</span></td><td><strong>${it.stock_qty}</strong></td><td>${rs(it.unit_cost)}</td></tr>`;
+      }).join("")}</tbody></table></div>`;
     }
 
     function renderAll() {
       if (!appState) return;
       document.getElementById("engineBadge").textContent = appState.engine_mode;
-      const owner = appState.voice_settings.owner_name || "Raju Ustaad";
-      const locked = appState.voice_settings.voiceprint_locked === "true" ? "LOCKED" : "OPEN";
-      document.getElementById("ownerStatus").textContent = `Voiceprint: ${owner} (${locked}) · Saved Accents/Commands: ${appState.accent_profile.length}`;
+      const openCount = appState.job_cards.filter((c) => c.status === "open").length;
+      const tempCount = (appState.temp_items?.length || 0) + (appState.temp_customers?.length || 0);
+      document.getElementById("ownerStatus").textContent = `Open Khatas: ${openCount} · Saved Accents: ${appState.accent_profile.length}${tempCount ? ` · Temp Names: ${tempCount}` : ""}`;
+      renderAccentList();
+      renderStage();
+      updateOrbUI();
+    }
 
-      document.getElementById("inventoryBody").innerHTML = appState.sellable_inventory.map((it) => `
-        <tr><td><strong>${esc(it.name)}</strong></td><td><span class="badge blue">${esc(it.category)}</span></td><td>${it.stock_qty}</td><td>${rs(it.unit_cost)}</td></tr>
-      `).join("");
-      document.getElementById("toolsBody").innerHTML = appState.working_shop_tools.map((t) => `
-        <tr><td><strong>${esc(t.tool_name)}</strong></td><td class="neg">-${rs(t.expense_cost)}</td><td style="color:var(--muted);">${esc(t.purchased_at.slice(0,10))}</td></tr>
-      `).join("");
-      document.getElementById("jobsList").innerHTML = appState.job_cards.map((card) => {
+    function renderStage() {
+      const stage = document.getElementById("workspaceStage");
+      const v = currentView.view || "home", hl = currentView.highlights || {};
+
+      if (v === "home") {
+        stage.innerHTML = `<div class="home-hint"><strong>Clean Voice-First Workspace</strong><br/>No clutter—only the view you ask for opens here. Try saying <em>"Ramesh ka khata kholo"</em>, <em>"Inventory dikhao"</em>, <em>"Aaj ka profit"</em>, or <em>"Tutorial shuru karo"</em>.</div>`;
+        return;
+      }
+
+      if (v === "tutorial") {
+        stage.innerHTML = `<article class="panel">
+          <div class="panel-title"><span>Voice-First Garage Tutorial</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
+          <table><thead><tr><th>Workflow</th><th>Say This in Hinglish / Hindi</th></tr></thead><tbody>
+            <tr><td><strong>1. Khata vs. Bill</strong></td><td>"Ramesh ka khata kholo" → "Ramesh ka bill kholo, bada tyre lagao 2500 mein" → "Ramesh ka bill band karo" (switches bike, keeps khata open)</td></tr>
+            <tr><td><strong>2. Direct Labor &amp; Finalize</strong></td><td>"Suresh ka bill kholo, Motul oil 250 mein, 200 labor likho" → "Suresh ka khata band karo" (saves record + sends UPI)</td></tr>
+            <tr><td><strong>3. Reverse / Inspect Bill</strong></td><td>"Suresh ke bill se Motul oil hatao" (works even after close!) · "4412 ke bill mein kya kya laga hai?"</td></tr>
+            <tr><td><strong>4. B2B + New Item + Source</strong></td><td>"Gupta Spares se 10 Spark Plug aaya 1000 mein" · "Motul oil kis vendor se aaya?"</td></tr>
+            <tr><td><strong>5. Inventory &amp; Profit</strong></td><td>"Inventory dikhao" · "Low stock dikhao" · "Aaj ka profit" · "Mahine ka profit" · "Ramesh ka hisaab"</td></tr>
+            <tr><td><strong>6. Learn &amp; Manual Mode</strong></td><td>"Kuch naya sikho" (2-way voice learning) · "Manual mode kholo" · "Shift band kar do"</td></tr>
+          </tbody></table></article>`;
+        return;
+      }
+
+      if (v === "b2b") {
+        stage.innerHTML = `<div class="split">
+          <article class="panel"><div class="panel-title"><span>Full Inventory (Arriving Stock in Green)</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>${renderInventoryTable("all", hl)}</article>
+          <article class="panel"><div class="panel-title"><span>B2B Vendor Log &amp; Shop Tools</span></div>
+            <div class="subhead">Recent Vendor Deliveries</div>
+            <div class="table-wrap"><table><thead><tr><th>Vendor</th><th>Item</th><th>Qty</th><th>Unit Cost</th></tr></thead><tbody>${appState.vendor_logs.slice(0, 8).map((l) => `<tr><td><strong>${esc(l.vendor_name)}</strong></td><td>${esc(l.item_name)}</td><td>${l.qty}</td><td>${rs(l.unit_cost)}</td></tr>`).join("")}</tbody></table></div>
+            <div class="subhead">Non-Sellable Working Shop Tools</div>
+            <div class="table-wrap"><table><thead><tr><th>Tool</th><th>Expense</th></tr></thead><tbody>${appState.working_shop_tools.map((t) => `<tr><td>${esc(t.tool_name)}</td><td class="neg">-${rs(t.expense_cost)}</td></tr>`).join("")}</tbody></table></div>
+          </article></div>`;
+        return;
+      }
+
+      if (v === "b2c_bill") {
+        const card = appState.job_cards.find((c) => c.id === currentView.bill_id) || appState.job_cards[0];
+        if (!card) { currentView = { view: "home" }; renderStage(); return; }
+        const bg = hl.bill_green || [], br = hl.bill_red || [];
         const itemsHtml = card.items.length ? card.items.map((it) => {
-          const loss = it.piece_margin < 0;
-          const b = loss ? `<span class="badge red">-${rs(Math.abs(it.piece_margin))} PIECE LOSS</span>` : `<span class="badge">+${rs(it.piece_margin)} Profit</span>`;
-          return `<div class="job-item"><span>${it.qty}x ${esc(it.item_name)} <small style="color:var(--muted);">(Cost ${rs(it.unit_cost)} → ${rs(it.selling_price)})</small></span>${b}</div>`;
-        }).join("") : `<div style="font-size:12px;color:var(--muted);">No parts added yet.</div>`;
-        return `<div class="job-card ${card.status}"><div class="job-top"><div><strong>${esc(card.customer_name)}</strong> · <span style="color:#fbbf24;">${esc(card.bike_number)}</span></div><span class="badge ${card.status==="open"?"amber":""}">${card.status.toUpperCase()}</span></div>${itemsHtml}<div class="job-item" style="font-weight:700;color:#fff;margin-top:4px;"><span>Labor: ${rs(card.labor_charge)}</span><span>Total: ${rs(card.total_bill)}</span></div></div>`;
-      }).join("");
-      document.getElementById("vendorsBody").innerHTML = appState.vendor_logs.map((v) => `
-        <tr><td><strong>${esc(v.vendor_name)}</strong></td><td>${esc(v.item_name)}</td><td>${v.qty}</td><td>${rs(v.unit_cost)}</td><td><strong>${rs(v.total_paid)}</strong></td></tr>
-      `).join("");
+          const cls = bg.includes(it.item_name) ? "hl-green" : br.includes(it.item_name) ? "hl-red" : "";
+          const badge = it.piece_margin < 0 ? `<span class="badge red">-${rs(Math.abs(it.piece_margin))} LOSS</span>` : `<span class="badge">+${rs(it.piece_margin)} Profit</span>`;
+          return `<div class="bill-item ${cls}"><span><strong>${it.qty}x ${esc(it.item_name)}</strong> <small style="color:var(--muted);">(Cost ${rs(it.unit_cost)} → ${rs(it.selling_price)})</small></span>${badge}</div>`;
+        }).join("") : `<div style="color:var(--muted);font-size:13px;">No parts added yet. Call out parts or labor!</div>`;
 
-      renderAnalytics(); renderAccentList();
-    }
+        stage.innerHTML = `<div class="split">
+          <article class="panel">
+            <div class="panel-title"><span>Active Bill: ${esc(card.customer_name)} (${esc(card.bike_number)})</span><span class="badge ${card.status==="open"?"amber":""}">${card.status.toUpperCase()}</span></div>
+            ${itemsHtml}
+            <div class="bill-item" style="font-weight:700;"><span>Labor: ${rs(card.labor_charge)}</span><span style="font-size:16px;">Total: ${rs(card.total_bill)}</span></div>
+            <div class="row"><button class="btn" onclick="runDemo('${esc(card.customer_name)} ka bill band karo')">Close Bill View</button><button class="btn primary" onclick="runDemo('${esc(card.bike_number)} ka khata band karo')">Finalize Khata + UPI</button></div>
+          </article>
+          <article class="panel"><div class="panel-title"><span>Live Inventory (Deducted = Red · Restored = Green)</span></div>${renderInventoryTable("all", hl)}</article>
+        </div>`;
+        return;
+      }
 
-    function renderAnalytics() {
-      if (!appState) return;
-      const box = document.getElementById("analyticsContent"), a = appState.analytics;
-      if (activeTab === "day" || activeTab === "month") {
-        const d = a[activeTab], cls = d.net_profit >= 0 ? "pos" : "neg";
-        box.innerHTML = `<div class="kpi-grid"><div class="kpi"><div class="kpi-label">Gross Sales</div><div class="kpi-val">${rs(d.gross_sales)}</div></div><div class="kpi"><div class="kpi-label">Piece Profit</div><div class="kpi-val pos">+${rs(d.piece_profit)}</div></div><div class="kpi"><div class="kpi-label">Piece Loss</div><div class="kpi-val neg">-${rs(d.piece_loss)}</div></div><div class="kpi"><div class="kpi-label">Labor Earned</div><div class="kpi-val pos">+${rs(d.labor_earned)}</div></div><div class="kpi"><div class="kpi-label">Shop Tool Costs</div><div class="kpi-val warn">-${rs(d.tool_expenses)}</div></div><div class="kpi"><div class="kpi-label">Net ${activeTab==="day"?"Daily":"30-Day"} Balance</div><div class="kpi-val ${cls}">${d.net_profit>=0?"+":"-"}${rs(Math.abs(d.net_profit))}</div></div></div>`;
-      } else if (activeTab === "people") {
-        box.innerHTML = `<div class="person-grid">${a.people.map((p) => {
-          const isC = p.role === "Customer";
-          const msg = isC ? `Lifetime net profit from customer ${p.name} across ${p.visits} visits is ${Math.round(p.net_profit)} rupees.` : `Total stock purchased from vendor ${p.name} is ${Math.round(p.total_purchased)} rupees.`;
-          return `<button class="person-card" onclick='announcePerson(${JSON.stringify(msg)})'><div style="display:flex;justify-content:space-between;"><strong>${esc(p.name)}</strong><span class="badge ${isC?"":"blue"}">${esc(p.role)}</span></div><div style="margin-top:5px;font-size:13px;">${isC?`Billed: ${rs(p.total_billed)} · Profit: <strong class="${p.net_profit>=0?"pos":"neg"}">${rs(p.net_profit)}</strong>`:`Orders: ${p.orders} · Paid: <strong>${rs(p.total_purchased)}</strong>`}</div></button>`;
-        }).join("")}</div>`;
-      } else {
-        box.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Part</th><th>Cost</th><th>Sold</th><th>Profit/Loss</th></tr></thead><tbody>${a.piece_audit.map((p) => `<tr class="${p.is_loss?"loss-row":""}"><td><strong>${esc(p.item_name)}</strong> (${p.qty}x)</td><td>${rs(p.unit_cost)}</td><td>${rs(p.selling_price)}</td><td class="${p.is_loss?"neg":"pos"}"><strong>${p.is_loss?"-":"+"}${rs(Math.abs(p.piece_margin))}</strong></td></tr>`).join("")}</tbody></table></div>`;
+      if (v === "inventory") {
+        stage.innerHTML = `<article class="panel">
+          <div class="panel-title"><span>Inventory View (${esc(currentView.inventory_filter || "all")})</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
+          ${renderInventoryTable(currentView.inventory_filter || "all", hl)}
+        </article>`;
+        return;
+      }
+
+      if (v === "profit") {
+        const focus = currentView.profit_focus || "day", a = appState.analytics;
+        let body = "";
+        if (focus === "day" || focus === "month") {
+          const d = a[focus], cls = d.net_profit >= 0 ? "pos" : "neg";
+          body = `<div class="kpi-grid">
+            <div class="kpi"><div class="kpi-label">Gross Sales</div><div class="kpi-val">${rs(d.gross_sales)}</div></div>
+            <div class="kpi"><div class="kpi-label">Piece Profit</div><div class="kpi-val pos">+${rs(d.piece_profit)}</div></div>
+            <div class="kpi"><div class="kpi-label">Piece Loss</div><div class="kpi-val neg">-${rs(d.piece_loss)}</div></div>
+            <div class="kpi"><div class="kpi-label">Labor Earned</div><div class="kpi-val pos">+${rs(d.labor_earned)}</div></div>
+            <div class="kpi"><div class="kpi-label">Tool Expenses</div><div class="kpi-val warn">-${rs(d.tool_expenses)}</div></div>
+            <div class="kpi"><div class="kpi-label">Net ${focus==="day"?"Today":"30-Day"}</div><div class="kpi-val ${cls}">${d.net_profit>=0?"+":"-"}${rs(Math.abs(d.net_profit))}</div></div>
+          </div>`;
+        } else if (focus === "person" && a.selected_person) {
+          const p = a.selected_person;
+          body = `<div class="kpi-grid"><div class="kpi"><div class="kpi-label">${esc(p.name)} (${esc(p.role)})</div><div class="kpi-val">${rs(p.total_billed || p.total_purchased)}</div></div><div class="kpi"><div class="kpi-label">Lifetime Net Profit</div><div class="kpi-val pos">${rs(p.net_profit || 0)}</div></div></div>`;
+        } else {
+          body = `<div class="table-wrap"><table><thead><tr><th>Part</th><th>Cost</th><th>Sold</th><th>Margin</th></tr></thead><tbody>${a.piece_audit.map((p) => `<tr class="${p.is_loss?"hl-red":""}"><td>${esc(p.item_name)} (${p.qty}x)</td><td>${rs(p.unit_cost)}</td><td>${rs(p.selling_price)}</td><td class="${p.is_loss?"neg":"pos"}"><strong>${p.is_loss?"-":"+"}${rs(Math.abs(p.piece_margin))}</strong></td></tr>`).join("")}</tbody></table></div>`;
+        }
+        stage.innerHTML = `<article class="panel"><div class="panel-title"><span>Profit View: ${esc(focus.toUpperCase())}</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>${body}</article>`;
+        return;
+      }
+
+      if (v === "manual") {
+        stage.innerHTML = `<article class="panel">
+          <div class="panel-title"><span>Self Manual Mode — Edit Inventory &amp; Finalize Temp Names</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
+          <div class="subhead">Add New Inventory Item Manually</div>
+          <div class="row">
+            <input id="mNewName" placeholder="Item Name (e.g., Spark Plug)" style="flex:1" />
+            <input id="mNewCat" placeholder="Category" value="Spare Parts" style="width:130px" />
+            <input id="mNewQty" type="number" placeholder="Qty" value="10" style="width:80px" />
+            <input id="mNewCost" type="number" placeholder="Unit Cost" value="100" style="width:95px" />
+            <button class="btn primary" onclick="saveManualInv(null)">Add Item</button>
+          </div>
+          <div class="subhead">Edit Existing &amp; Temporary Inventory</div>
+          ${appState.sellable_inventory.map((it) => `
+            <div class="manual-row">
+              <input id="invN_${it.id}" value="${esc(it.name)}" />
+              <input id="invC_${it.id}" value="${esc(it.category)}" />
+              <input id="invQ_${it.id}" type="number" value="${it.stock_qty}" />
+              <input id="invP_${it.id}" type="number" value="${it.unit_cost}" />
+              <button class="btn ${it.is_temp?"primary":""}" onclick="saveManualInv(${it.id})">${it.is_temp?"Confirm":"Save"}</button>
+            </div>`).join("")}
+          <div class="subhead">Finalize Customers &amp; Temporary Shift Names</div>
+          ${appState.customers.map((c) => `
+            <div class="manual-row">
+              <input id="custN_${c.id}" value="${esc(c.name)}" />
+              <input id="custB_${c.id}" value="${esc(c.bike_number)}" />
+              <input id="custP_${c.id}" value="${esc(c.phone)}" />
+              <span>${c.is_temp?'<span class="badge amber">TEMP</span>':'<span class="badge">SAVED</span>'}</span>
+              <button class="btn ${c.is_temp?"primary":""}" onclick="saveManualCust(${c.id})">${c.is_temp?"Confirm":"Save"}</button>
+            </div>`).join("")}
+        </article>`;
       }
     }
 
-    function announcePerson(msg) { setReply(msg, [{ type:"info", text:"Single-Person Ledger Announced" }]); speakText(msg); }
-    function openAccentModal() {
-      if (appState) {
-        document.getElementById("ownerNameInput").value = appState.voice_settings.owner_name || "Raju Ustaad";
-        document.getElementById("voiceLockSelect").value = appState.voice_settings.voiceprint_locked || "true";
-      }
-      document.getElementById("accentModal").classList.add("open");
+    async function saveManualInv(id) {
+      const body = id ? {
+        id, name: document.getElementById(`invN_${id}`).value, category: document.getElementById(`invC_${id}`).value,
+        stock_qty: Number(document.getElementById(`invQ_${id}`).value), unit_cost: Number(document.getElementById(`invP_${id}`).value),
+      } : {
+        name: document.getElementById("mNewName").value, category: document.getElementById("mNewCat").value,
+        stock_qty: Number(document.getElementById("mNewQty").value), unit_cost: Number(document.getElementById("mNewCost").value),
+      };
+      const data = await safeFetch("/api/manual/inventory", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
+      appState = data.state; renderAll(); setReply(data.spoken_reply, [{ type:"success", text:"Inventory Saved" }]);
     }
+
+    async function saveManualCust(id) {
+      const body = { id, name: document.getElementById(`custN_${id}`).value, bike_number: document.getElementById(`custB_${id}`).value, phone: document.getElementById(`custP_${id}`).value };
+      const data = await safeFetch("/api/manual/customer", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) });
+      appState = data.state; renderAll(); setReply(data.spoken_reply, [{ type:"success", text:"Customer Saved" }]);
+    }
+
+    function openAccentModal() { document.getElementById("accentModal").classList.add("open"); }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
-
     function renderAccentList() {
-      if (!appState) return;
-      document.getElementById("accentList").innerHTML = appState.accent_profile.map((ac) => `
-        <div class="accent-item"><span>"<strong>${esc(ac.spoken_phrase)}</strong>" → ${esc(ac.mapped_canonical)} <span class="badge ${ac.target_type==="tool"?"amber":ac.target_type==="command"?"":"blue"}">${esc(ac.target_type)}</span></span><button class="btn danger" style="padding:3px 8px;font-size:11px;" onclick="deleteAccent(${ac.id})">Delete</button></div>
-      `).join("");
+      document.getElementById("accentList").innerHTML = appState.accent_profile.map((ac) => `<div class="accent-item"><span>"<strong>${esc(ac.spoken_phrase)}</strong>" → ${esc(ac.mapped_canonical)}</span><button class="btn danger" style="padding:3px 8px;font-size:11px;" onclick="deleteAccent(${ac.id})">Delete</button></div>`).join("");
     }
-
     async function addAccent() {
-      const spoken_phrase = document.getElementById("spokenPhraseInput").value.trim();
-      const mapped_canonical = document.getElementById("canonicalInput").value.trim();
-      const target_type = document.getElementById("targetTypeSelect").value;
+      const spoken_phrase = document.getElementById("spokenPhraseInput").value.trim(), mapped_canonical = document.getElementById("canonicalInput").value.trim(), target_type = document.getElementById("targetTypeSelect").value;
       if (!spoken_phrase || !mapped_canonical) return;
       const data = await safeFetch("/api/accent", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ spoken_phrase, mapped_canonical, target_type }) });
       document.getElementById("spokenPhraseInput").value = ""; document.getElementById("canonicalInput").value = "";
       appState = data.state; renderAll(); speakText(data.spoken_reply);
     }
-
     async function deleteAccent(id) { const data = await safeFetch(`/api/accent/${id}`, { method:"DELETE" }); appState = data.state; renderAll(); }
-
-    async function saveVoiceProfile() {
-      const owner_name = document.getElementById("ownerNameInput").value.trim();
-      const voiceprint_locked = document.getElementById("voiceLockSelect").value === "true";
-      const data = await safeFetch("/api/profile/voiceprint", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ owner_name, voiceprint_locked }) });
-      appState = data.state; renderAll(); speakText(data.spoken_reply);
-    }
-
     function openReceiptModal(r) {
-      document.getElementById("receiptBody").innerHTML = `
-        <div><strong>Customer:</strong> ${esc(r.customer_name)} (${esc(r.bike_number)})</div>
-        <div style="color:var(--muted);font-size:13px;">WhatsApp: ${esc(r.phone)}</div>
-        <table><thead><tr><th>Item</th><th>Qty</th><th>Price</th></tr></thead><tbody>
-          ${r.items.map((i) => `<tr><td>${esc(i.item_name)}</td><td>${i.qty}</td><td>${rs(i.selling_price*i.qty)}</td></tr>`).join("")}
-          <tr><td><strong>Labor</strong></td><td>-</td><td>${rs(r.labor_charge)}</td></tr>
-          <tr><td><strong>Grand Total</strong></td><td></td><td><strong class="pos">${rs(r.total_bill)}</strong></td></tr>
-        </tbody></table>
-        <div class="subhead">UPI Payment Link Sent via WhatsApp</div>
-        <div class="upi-box">${esc(r.upi_link)}</div>`;
+      document.getElementById("receiptBody").innerHTML = `<div><strong>${esc(r.customer_name)}</strong> (${esc(r.bike_number)})</div><table><thead><tr><th>Item</th><th>Qty</th><th>Price</th></tr></thead><tbody>${r.items.map((i)=>`<tr><td>${esc(i.item_name)}</td><td>${i.qty}</td><td>${rs(i.selling_price*i.qty)}</td></tr>`).join("")}<tr><td><strong>Labor</strong></td><td>-</td><td>${rs(r.labor_charge)}</td></tr><tr><td><strong>Total</strong></td><td></td><td><strong class="pos">${rs(r.total_bill)}</strong></td></tr></tbody></table><div class="upi-box">${esc(r.upi_link)}</div>`;
       document.getElementById("receiptModal").classList.add("open");
     }
-
     async function resetDemo() {
       const data = await safeFetch("/api/reset", { method:"POST" });
-      teachContext = null; appState = data.state; renderAll();
-      setReply(data.spoken_reply, [{ type:"info", text:"Demo database reset." }]);
-      speakText(data.spoken_reply);
+      teachContext = null; activeBillId = null; currentView = { view: "home" };
+      appState = data.state; renderAll(); setReply(data.spoken_reply, [{ type:"info", text:"Reset to clean slate (0 bills)." }]);
     }
-
-    async function init() {
-      try { appState = await safeFetch("/api/state"); renderAll(); }
-      catch (err) { setReply("Loading error: " + err.message, [{ type:"danger", text:err.message }]); }
-    }
+    async function init() { try { appState = await safeFetch("/api/state"); renderAll(); } catch (e) { setReply("Error: " + e.message, [{ type:"danger", text:e.message }]); } }
     init();
   </script>
 </body>
