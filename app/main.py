@@ -1,7 +1,6 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, Optional
-from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,7 +21,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="UstaadVoice API", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="UstaadVoice API", version="2.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,7 +36,6 @@ if STATIC_DIR.exists():
 
 @app.exception_handler(Exception)
 async def global_json_exception_handler(_: Request, exc: Exception):
-    # Guarantee JSON responses instead of plain-text "Internal Server Error"
     return JSONResponse(
         status_code=500,
         content={"status": "error", "detail": f"{type(exc).__name__}: {exc}"},
@@ -50,6 +48,7 @@ class VoiceCommandRequest(BaseModel):
     noise_confirmed: bool = False
     input_mode: str = "voice"
     teach_context: Optional[Dict[str, Any]] = None
+    active_bill_id: Optional[int] = None
 
 
 class AccentRequest(BaseModel):
@@ -61,6 +60,21 @@ class AccentRequest(BaseModel):
 class VoiceProfileRequest(BaseModel):
     owner_name: str
     voiceprint_locked: bool = True
+
+
+class ManualInventoryRequest(BaseModel):
+    id: Optional[int] = None
+    name: str
+    category: str = "Spare Parts"
+    stock_qty: int = 0
+    unit_cost: float = 0.0
+
+
+class ManualCustomerRequest(BaseModel):
+    id: Optional[int] = None
+    name: str
+    bike_number: str
+    phone: str = "+91-9000000000"
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -108,7 +122,80 @@ def handle_voice_command(payload: VoiceCommandRequest):
         noise_confirmed=payload.noise_confirmed,
         input_mode=payload.input_mode,
         teach_context=payload.teach_context,
+        active_bill_id=payload.active_bill_id,
     )
+
+
+@app.post("/api/manual/inventory")
+def manual_save_inventory(payload: ManualInventoryRequest):
+    name = payload.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Item name is required.")
+    conn = get_conn()
+    try:
+        if payload.id:
+            old = conn.execute(
+                "SELECT name FROM sellable_inventory WHERE id = ?", (payload.id,)
+            ).fetchone()
+            conn.execute(
+                """
+                UPDATE sellable_inventory
+                SET name = ?, category = ?, stock_qty = ?, unit_cost = ?, is_temp = 0
+                WHERE id = ?
+                """,
+                (name, payload.category.strip() or "Spare Parts", max(0, payload.stock_qty), max(0.0, payload.unit_cost), payload.id),
+            )
+            if old and old["name"] != name:
+                conn.execute("UPDATE job_items SET item_name = ? WHERE item_name = ?", (name, old["name"]))
+                conn.execute("UPDATE vendor_logs SET item_name = ? WHERE item_name = ?", (name, old["name"]))
+            msg = f"Updated '{name}' in inventory."
+        else:
+            conn.execute(
+                """
+                INSERT INTO sellable_inventory (name, category, stock_qty, unit_cost, is_temp)
+                VALUES (?, ?, ?, ?, 0)
+                """,
+                (name, payload.category.strip() or "Spare Parts", max(0, payload.stock_qty), max(0.0, payload.unit_cost)),
+            )
+            msg = f"Added '{name}' to inventory."
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "ok", "spoken_reply": msg, "state": get_full_state()}
+
+
+@app.post("/api/manual/customer")
+def manual_save_customer(payload: ManualCustomerRequest):
+    name = payload.name.strip()
+    bike = payload.bike_number.strip()
+    if not name or not bike:
+        raise HTTPException(status_code=400, detail="Customer name and bike number are required.")
+    conn = get_conn()
+    try:
+        if payload.id:
+            conn.execute(
+                """
+                UPDATE customers
+                SET name = ?, bike_number = ?, phone = ?, is_temp = 0
+                WHERE id = ?
+                """,
+                (name, bike, payload.phone.strip() or "+91-9000000000", payload.id),
+            )
+            conn.execute(
+                "UPDATE job_cards SET customer_name = ?, bike_number = ? WHERE customer_id = ?",
+                (name, bike, payload.id),
+            )
+            msg = f"Updated customer profile to {name} ({bike})."
+        else:
+            conn.execute(
+                "INSERT INTO customers (name, bike_number, phone, is_temp) VALUES (?, ?, ?, 0)",
+                (name, bike, payload.phone.strip() or "+91-9000000000"),
+            )
+            msg = f"Added customer {name} ({bike})."
+        conn.commit()
+    finally:
+        conn.close()
+    return {"status": "ok", "spoken_reply": msg, "state": get_full_state()}
 
 
 @app.post("/api/accent")
@@ -171,6 +258,6 @@ def reset_demo_database():
     init_db(force_reset=True)
     return {
         "status": "ok",
-        "spoken_reply": "Demo garage database reset to initial state.",
+        "spoken_reply": "Demo garage database reset. Inventory is ready with zero bills.",
         "state": get_full_state(),
     }
