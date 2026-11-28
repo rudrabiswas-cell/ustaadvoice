@@ -9,6 +9,7 @@ HINDI_NUMBERS = {
     "ek": "1", "do": "2", "teen": "3", "char": "4", "chaar": "4",
     "paanch": "5", "panch": "5", "chhe": "6", "saat": "7", "aath": "8",
     "nau": "9", "das": "10", "bees": "20", "pachaas": "50",
+    "sau": "100", "hazar": "1000", "hazaar": "1000", "hajar": "1000", "thousand": "1000",
 }
 
 DEVANAGARI_MAP = {
@@ -20,7 +21,7 @@ DEVANAGARI_MAP = {
     "आज का": "aaj ka", "आज": "aaj", "महीने का": "mahine", "महीने": "mahine",
     "हिसाब": "hisaab", "दिखाओ": "dikhao", "बताओ": "batao", "पढ़ो": "padho",
     "प्रॉफिट": "profit", "मुनाफा": "profit", "लॉस": "loss", "नुकसान": "loss",
-    "हटाओ": "hatao", "निकालो": "nikalo", "गलती": "galti", "वापस": "reverse",
+    "हटाओ": "hatao", "हटा दो": "hatao", "निकालो": "nikalo", "गलती": "galti", "गलत": "galat", "वापस": "reverse",
     "वेंडर": "vendor", "कहाँ से": "kahan se", "कहां से": "kahan se", "किससे": "kisse",
     "इन्वेंटरी": "inventory", "स्टॉक": "stock", "सामान": "saman", "कम": "kam", "बचा": "bacha", "रेट": "rate",
     "मैनुअल": "manual", "ट्यूटोरियल": "tutorial", "मदद": "help",
@@ -29,6 +30,7 @@ DEVANAGARI_MAP = {
     "टायर": "tire", "मोबिल": "mobil", "ऑयल": "oil", "तेल": "oil", "पाना": "pana", "रिंच": "wrench",
     "लेबर": "labor", "मजदूरी": "labor", "खोलो": "kholo", "लगाओ": "lagao", "डालो": "daalo",
     "लिखो": "likho", "जोड़ो": "jodo", "आया": "aaya", "लिया": "liya", "खरीदा": "kharida",
+    "हजार": "1000", "हज़ार": "1000", "सौ": "100",
     "रुपये": "rupees", "रुपए": "rupees", "और": "aur", "से": "se", "में": "mein", "का": "ka", "के": "ke", "की": "ki",
     "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5", "दस": "10",
 }
@@ -54,7 +56,7 @@ NO_RE = re.compile(r"\b(?:na|naa|no|nahi|nahin|cancel|chhodo|mat|rehne do)\b", r
 STOP_SHIFT_RE = re.compile(r"\b(?:(?:shift|shiv|shif|mic)\s+(?:band|ban|close|stop|pause)|(?:stop|pause)\s+(?:shift|listening))\b", re.I)
 TUTORIAL_RE = re.compile(r"\b(?:tutorial|help|madad|kaise chalaye|guide|commands batao)\b", re.I)
 MANUAL_RE = re.compile(r"\b(?:manual mode|manual|edit inventory|edit catalog|temp names|naam theek)\b", re.I)
-REVERSE_RE = re.compile(r"\b(?:undo|reverse|hatao|nikalo|remove|delete|galti|wapas)\b", re.I)
+REVERSE_RE = re.compile(r"\b(?:undo|reverse|hatao|hata do|nikalo|remove|delete|galti|galat|galati|mistake|wapas)\b", re.I)
 VENDOR_ASK_RE = re.compile(r"\b(?:kis vendor|kahan se|kisse|which vendor|from which|b2b source|kisne diya)\b", re.I)
 BILL_INSPECT_RE = re.compile(r"\b(?:kya kya laga|kya laga|bill padho|khata padho|items in|pieces used|bill mein kya)\b", re.I)
 OPEN_BILLS_RE = re.compile(r"\b(?:kis kis ka|open bills|open khata|kitne bill khule|khule hue)\b", re.I)
@@ -88,8 +90,25 @@ def normalize_hinglish(text: str, accent_map: Dict[str, Tuple[str, str]]) -> str
     cleaned = re.sub(r"\b(?:band|ban)\s+kar\s+do\b", "band karo", cleaned)
     cleaned = re.sub(r"(\d),(\d)", r"\1\2", cleaned)
     cleaned = re.sub(r"₹|\brs\.?\b|\brupaye\b|\brupees\b|\brupee\b", " ", cleaned)
-    cleaned = " ".join(HINDI_NUMBERS.get(tok, tok) for tok in cleaned.split())
-    cleaned = _apply_accent_map(cleaned, accent_map)
+
+    tokens = [HINDI_NUMBERS.get(tok, tok) for tok in cleaned.split()]
+    # Combine multiplied spoken numbers: e.g. "2 1000" -> "2000", "5 100" -> "500"
+    merged: List[str] = []
+    i = 0
+    while i < len(tokens):
+        if (
+            i + 1 < len(tokens)
+            and tokens[i].isdigit()
+            and int(tokens[i]) < 100
+            and tokens[i + 1] in ("100", "1000")
+        ):
+            merged.append(str(int(tokens[i]) * int(tokens[i + 1])))
+            i += 2
+        else:
+            merged.append(tokens[i])
+            i += 1
+
+    cleaned = _apply_accent_map(" ".join(merged), accent_map)
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
@@ -161,6 +180,7 @@ def extract_new_item_name(clause: str, vendor_name: str = "") -> Optional[str]:
         "naya item", "new item", "naya saman", "catalog mein", "jodo", "add karo", "add",
         "piece", "pieces", "pcs", "aaya", "aaye", "liya", "kharida", "received", "restock",
         "mein", "ka", "ke", "ki", "se", "from", "aur", "and", "ek", "per", "each", "rupees",
+        "gupta", "sharma", "patel", "kisan", "spares", "distributors", "traders", "hazar", "hazaar", "sau",
     ]
     for w in drop:
         cleaned = re.sub(rf"\b{re.escape(w)}\b", " ", cleaned)
@@ -218,6 +238,41 @@ def _recalc_card_total(conn, card_id: int) -> float:
     total = round(parts_sum + labor, 2)
     conn.execute("UPDATE job_cards SET total_bill = ? WHERE id = ?", (total, card_id))
     return total
+
+
+def _reverse_b2b_entry(conn, log_row) -> Dict[str, Any]:
+    conn.execute("DELETE FROM vendor_logs WHERE id = ?", (log_row["id"],))
+    inv = conn.execute("SELECT * FROM sellable_inventory WHERE name = ?", (log_row["item_name"],)).fetchone()
+    removed_temp = False
+    if inv:
+        new_qty = inv["stock_qty"] - log_row["qty"]
+        used_in_bill = conn.execute("SELECT 1 FROM job_items WHERE item_name = ? LIMIT 1", (inv["name"],)).fetchone()
+        if inv["is_temp"] and new_qty <= 0 and not used_in_bill:
+            conn.execute("DELETE FROM sellable_inventory WHERE id = ?", (inv["id"],))
+            removed_temp = True
+        else:
+            conn.execute("UPDATE sellable_inventory SET stock_qty = MAX(0, ?) WHERE id = ?", (new_qty, inv["id"]))
+    conn.commit()
+    extra = " aur temporary item catalog se hata diya." if removed_temp else " aur inventory stock wapas kam kar diya."
+    return {
+        "status": "ok", "intent": "reverse_b2b",
+        "ui_view": {"view": "b2b", "highlights": {"inv_red": [] if removed_temp else [log_row["item_name"]]}},
+        "spoken_reply": f"B2B entry reversed! {log_row['vendor_name']} se aaye {log_row['qty']} {log_row['item_name']} hata diye{extra}",
+        "alerts": [{"type": "info", "text": f"Reversed B2B: {log_row['item_name']} (-{log_row['qty']})"}],
+        "state": get_full_state(),
+    }
+
+
+def _reverse_tool_entry(conn, tool_row) -> Dict[str, Any]:
+    conn.execute("DELETE FROM working_shop_tools WHERE id = ?", (tool_row["id"],))
+    conn.commit()
+    return {
+        "status": "ok", "intent": "reverse_tool",
+        "ui_view": {"view": "b2b"},
+        "spoken_reply": f"Shop tool expense reversed! {tool_row['tool_name']} ({int(tool_row['expense_cost'])} rupees) hata diya gaya.",
+        "alerts": [{"type": "info", "text": f"Reversed Tool: {tool_row['tool_name']}"}],
+        "state": get_full_state(),
+    }
 
 
 def _handle_interactive_teach(conn, raw_text: str, normalized: str, inventory_rows: List[Dict[str, Any]], teach_context: Dict[str, Any]) -> Dict[str, Any]:
@@ -329,8 +384,9 @@ def process_voice_command(
                     "Boliye 'Ramesh ka khata kholo' naye customer ke liye, 'Ramesh ka bill kholo' parts aur labor dalne ke liye, "
                     "aur 'Ramesh ka bill band karo' doosri gaadi par jaane ke liye. "
                     "Final payment par boliye 'Ramesh ka khata band karo'. "
-                    "Aap 'Motul oil kis vendor se aaya', 'Inventory dikhao', 'Aaj ka profit', 'Undo karo', "
-                    "ya 'Kuch naya sikho' bhi bol sakte hain."
+                    "Koi bhi B2B ya B2C entry galat ho toh boliye 'Galat ho gaya' ya 'Undo karo'. "
+                    "Aap 'Motul oil kis vendor se aaya', 'Inventory dikhao', 'Aaj ka profit', "
+                    "'Manual mode', ya 'Kuch naya sikho' bhi bol sakte hain."
                 ),
                 "alerts": [{"type": "info", "text": "Voice Tutorial Opened"}],
                 "state": get_full_state(),
@@ -395,10 +451,13 @@ def process_voice_command(
                 "state": get_full_state(),
             }
 
-        # 2. Reverse / Remove Entry from ANY Bill (even closed!)
+        # 2. Universal Reverse / Undo (Handles B2C Bills, B2B Restocks & Shop Tools!)
         if REVERSE_RE.search(normalized):
+            explicit_b2b = any(k in normalized for k in ["b2b", "vendor", "stock", "inventory", "gupta", "sharma", "patel"])
+            explicit_tool = bool(detect_tool_name(normalized))
             customer, collisions = find_customer(conn, normalized)
-            if not customer and len(collisions) > 1:
+
+            if not explicit_b2b and not explicit_tool and not customer and len(collisions) > 1:
                 names = " or ".join(f"{c['name']} ({c['bike_number']})" for c in collisions)
                 return {
                     "status": "clarify_customer", "intent": "clarify_customer", "collisions": collisions,
@@ -408,60 +467,87 @@ def process_voice_command(
                     "state": get_full_state(),
                 }
 
-            target_card = None
+            # Explicit Shop Tool reverse
+            if explicit_tool:
+                latest_tool = conn.execute("SELECT * FROM working_shop_tools ORDER BY id DESC LIMIT 1").fetchone()
+                if latest_tool:
+                    return _reverse_tool_entry(conn, latest_tool)
+
+            # Explicit B2B reverse
+            if explicit_b2b:
+                item_match, _ = match_inventory_item(normalized, inventory_rows)
+                if item_match:
+                    log_row = conn.execute(
+                        "SELECT * FROM vendor_logs WHERE item_name = ? ORDER BY id DESC LIMIT 1", (item_match["name"],)
+                    ).fetchone()
+                else:
+                    log_row = conn.execute("SELECT * FROM vendor_logs ORDER BY id DESC LIMIT 1").fetchone()
+                if log_row:
+                    return _reverse_b2b_entry(conn, log_row)
+
+            # Explicit Customer/Bike B2C reverse
             if customer:
                 target_card = conn.execute(
                     "SELECT * FROM job_cards WHERE bike_number = ? ORDER BY id DESC LIMIT 1", (customer["bike_number"],)
                 ).fetchone()
-            elif active_bill_id:
-                target_card = conn.execute("SELECT * FROM job_cards WHERE id = ?", (active_bill_id,)).fetchone()
-            if not target_card:
-                target_card = conn.execute("SELECT * FROM job_cards ORDER BY id DESC LIMIT 1").fetchone()
+                if target_card:
+                    item_match, _ = match_inventory_item(normalized, inventory_rows)
+                    j_item = (
+                        conn.execute("SELECT * FROM job_items WHERE job_card_id = ? AND item_name = ? ORDER BY id DESC LIMIT 1", (target_card["id"], item_match["name"])).fetchone()
+                        if item_match
+                        else conn.execute("SELECT * FROM job_items WHERE job_card_id = ? ORDER BY id DESC LIMIT 1", (target_card["id"],)).fetchone()
+                    )
+                    if j_item:
+                        conn.execute("DELETE FROM job_items WHERE id = ?", (j_item["id"],))
+                        conn.execute("UPDATE sellable_inventory SET stock_qty = stock_qty + ? WHERE name = ?", (j_item["qty"], j_item["item_name"]))
+                        new_total = _recalc_card_total(conn, target_card["id"])
+                        conn.commit()
+                        return {
+                            "status": "ok", "intent": "reverse",
+                            "ui_view": {"view": "b2c_bill", "bill_id": target_card["id"], "highlights": {"inv_green": [j_item["item_name"]], "bill_red": [j_item["item_name"]]}},
+                            "spoken_reply": f"Reversed! {j_item['qty']} {j_item['item_name']} ko {target_card['customer_name']} ke bill se hata diya. Naya total {int(new_total)} rupees hai.",
+                            "alerts": [{"type": "info", "text": f"Reversed {j_item['item_name']} · Stock Restored"}],
+                            "state": get_full_state(),
+                        }
 
-            if not target_card:
+            # Generic "Galat ho gaya" / "Undo karo" -> pick the single MOST RECENT entry across B2C, B2B, and Tools!
+            latest_b2c = conn.execute("SELECT * FROM job_items ORDER BY created_at DESC, id DESC LIMIT 1").fetchone()
+            latest_b2b = conn.execute("SELECT * FROM vendor_logs ORDER BY created_at DESC, id DESC LIMIT 1").fetchone()
+            latest_tool = conn.execute("SELECT * FROM working_shop_tools ORDER BY purchased_at DESC, id DESC LIMIT 1").fetchone()
+
+            candidates = []
+            if latest_b2c:
+                candidates.append((latest_b2c["created_at"], "b2c", latest_b2c))
+            if latest_b2b:
+                candidates.append((latest_b2b["created_at"], "b2b", latest_b2b))
+            if latest_tool:
+                candidates.append((latest_tool["purchased_at"], "tool", latest_tool))
+
+            if not candidates:
                 return {
                     "status": "error", "intent": "reverse", "ui_view": {"view": "home"},
-                    "spoken_reply": "Koi bill nahi mila jisse entry reverse ki ja sake.",
-                    "alerts": [{"type": "warning", "text": "No bill found to reverse."}],
+                    "spoken_reply": "Reverse karne ke liye koi recent entry nahi mili.",
+                    "alerts": [{"type": "warning", "text": "Nothing to undo."}],
                     "state": get_full_state(),
                 }
 
-            item_match, _ = match_inventory_item(normalized, inventory_rows)
-            if item_match:
-                j_item = conn.execute(
-                    "SELECT * FROM job_items WHERE job_card_id = ? AND item_name = ? ORDER BY id DESC LIMIT 1",
-                    (target_card["id"], item_match["name"]),
-                ).fetchone()
-            else:
-                j_item = conn.execute(
-                    "SELECT * FROM job_items WHERE job_card_id = ? ORDER BY id DESC LIMIT 1",
-                    (target_card["id"],),
-                ).fetchone()
+            candidates.sort(key=lambda x: x[0], reverse=True)
+            _, kind, row = candidates[0]
+            if kind == "b2b":
+                return _reverse_b2b_entry(conn, row)
+            if kind == "tool":
+                return _reverse_tool_entry(conn, row)
 
-            if not j_item:
-                return {
-                    "status": "error", "intent": "reverse",
-                    "ui_view": {"view": "b2c_bill", "bill_id": target_card["id"]},
-                    "spoken_reply": f"{target_card['customer_name']} ke bill mein hatane ke liye koi item nahi mila.",
-                    "alerts": [{"type": "warning", "text": "No matching item in bill."}],
-                    "state": get_full_state(),
-                }
-
-            conn.execute("DELETE FROM job_items WHERE id = ?", (j_item["id"],))
-            conn.execute("UPDATE sellable_inventory SET stock_qty = stock_qty + ? WHERE name = ?", (j_item["qty"], j_item["item_name"]))
-            new_total = _recalc_card_total(conn, target_card["id"])
+            card = conn.execute("SELECT * FROM job_cards WHERE id = ?", (row["job_card_id"],)).fetchone()
+            conn.execute("DELETE FROM job_items WHERE id = ?", (row["id"],))
+            conn.execute("UPDATE sellable_inventory SET stock_qty = stock_qty + ? WHERE name = ?", (row["qty"], row["item_name"]))
+            new_total = _recalc_card_total(conn, card["id"])
             conn.commit()
             return {
                 "status": "ok", "intent": "reverse",
-                "ui_view": {
-                    "view": "b2c_bill", "bill_id": target_card["id"],
-                    "highlights": {"inv_green": [j_item["item_name"]], "bill_red": [j_item["item_name"]]},
-                },
-                "spoken_reply": (
-                    f"Reversed! {j_item['qty']} {j_item['item_name']} ko {target_card['customer_name']} ke bill se hata diya "
-                    f"aur stock wapas inventory mein jod diya. Naya total {int(new_total)} rupees hai."
-                ),
-                "alerts": [{"type": "info", "text": f"Reversed {j_item['item_name']} · Stock Restored (+{j_item['qty']})"}],
+                "ui_view": {"view": "b2c_bill", "bill_id": card["id"], "highlights": {"inv_green": [row["item_name"]], "bill_red": [row["item_name"]]}},
+                "spoken_reply": f"Reversed! {row['qty']} {row['item_name']} ko {card['customer_name']} ke bill se hata diya aur stock wapas jod diya. Naya total {int(new_total)} rupees hai.",
+                "alerts": [{"type": "info", "text": f"Reversed {row['item_name']} · Stock Restored"}],
                 "state": get_full_state(),
             }
 
@@ -469,24 +555,18 @@ def process_voice_command(
         if VENDOR_ASK_RE.search(normalized):
             item_match, _ = match_inventory_item(normalized, inventory_rows)
             if item_match:
-                logs = conn.execute(
-                    "SELECT * FROM vendor_logs WHERE item_name = ? ORDER BY id DESC LIMIT 3", (item_match["name"],)
-                ).fetchall()
+                logs = conn.execute("SELECT * FROM vendor_logs WHERE item_name = ? ORDER BY id DESC LIMIT 3", (item_match["name"],)).fetchall()
                 if logs:
                     top = logs[0]
                     return {
                         "status": "ok", "intent": "vendor_lookup",
                         "ui_view": {"view": "b2b", "highlights": {"inv_green": [item_match["name"]]}},
-                        "spoken_reply": (
-                            f"{item_match['name']} last time {top['vendor_name']} se aaya tha: "
-                            f"{top['qty']} pieces at {int(top['unit_cost'])} rupees each on {top['created_at'][:10]}."
-                        ),
+                        "spoken_reply": f"{item_match['name']} last time {top['vendor_name']} se aaya tha: {top['qty']} pieces at {int(top['unit_cost'])} rupees each on {top['created_at'][:10]}.",
                         "alerts": [{"type": "info", "text": f"B2B Source: {top['vendor_name']} (@ ₹{int(top['unit_cost'])})"}],
                         "state": get_full_state(),
                     }
             return {
-                "status": "ok", "intent": "vendor_lookup",
-                "ui_view": {"view": "b2b"},
+                "status": "ok", "intent": "vendor_lookup", "ui_view": {"view": "b2b"},
                 "spoken_reply": "B2B vendor log aur inventory screen par khol diya hai.",
                 "alerts": [{"type": "info", "text": "B2B Vendor Log Opened"}],
                 "state": get_full_state(),
@@ -521,10 +601,7 @@ def process_voice_command(
             return {
                 "status": "ok", "intent": "bill_inspect",
                 "ui_view": {"view": "b2c_bill", "bill_id": card["id"]},
-                "spoken_reply": (
-                    f"{card['customer_name']} ({card['bike_number']}) ke {card['status']} bill mein: {desc}. "
-                    f"Labor {int(card['labor_charge'])} rupees, aur total {int(card['total_bill'])} rupees hai."
-                ),
+                "spoken_reply": f"{card['customer_name']} ({card['bike_number']}) ke {card['status']} bill mein: {desc}. Labor {int(card['labor_charge'])} rupees, aur total {int(card['total_bill'])} rupees hai.",
                 "alerts": [{"type": "info", "text": f"Bill Summary: {card['customer_name']} ({card['bike_number']})"}],
                 "state": get_full_state(),
             }
@@ -548,7 +625,7 @@ def process_voice_command(
                 "state": get_full_state(),
             }
 
-        # 6. Inventory Queries (Full, Partial by Category, Low Stock, or Specific Item Rate/Stock)
+        # 6. Inventory Queries
         if INVENTORY_ASK_RE.search(normalized) and not NEW_ITEM_RE.search(normalized) and not VENDOR_INBOUND_RE.search(normalized):
             item_match, _ = match_inventory_item(normalized, inventory_rows)
             if item_match:
@@ -584,8 +661,8 @@ def process_voice_command(
                 "state": get_full_state(),
             }
 
-        # 7. Focused Profit & Analytics (Shows ONLY what was asked)
-        if ANALYTICS_RE.search(normalized) and "kholo" not in normalized and "lagao" not in normalized and "daalo" not in normalized and "likho" not in normalized:
+        # 7. Focused Profit & Analytics
+        if ANALYTICS_RE.search(normalized) and not any(k in normalized for k in ["kholo", "lagao", "daalo", "likho"]):
             person_hit = None
             for row in conn.execute("SELECT name FROM customers").fetchall():
                 if re.search(rf"\b{re.escape(row['name'].lower())}\b", normalized):
@@ -602,7 +679,7 @@ def process_voice_command(
                 reply = f"Is mahine ka net profit {int(month['net_profit'])} rupees hai, total sales {int(month['gross_sales'])} rupees."
             elif "piece" in normalized or "loss" in normalized:
                 focus = "pieces"
-                reply = f"Aaj ka piece profit {int(day['piece_profit'])} rupees aur piece loss {int(day['piece_loss'])} rupees hai. Piece audit screen par dikh raha hai."
+                reply = f"Aaj ka piece profit {int(day['piece_profit'])} rupees aur piece loss {int(day['piece_loss'])} rupees hai."
             else:
                 focus = "day"
                 reply = (
@@ -618,7 +695,7 @@ def process_voice_command(
                 "state": state,
             }
 
-        # 8. Close Bill View ("Ramesh ka bill band karo") vs. Finalize Khata ("Ramesh ka khata band karo")
+        # 8. Close Bill View vs. Finalize Khata
         if re.search(r"\bband karo\b", normalized):
             is_khata_close = "khata" in normalized or "finalize" in normalized or "checkout" in normalized or LABOR_RE.search(normalized)
             customer, collisions = find_customer(conn, normalized)
@@ -632,17 +709,14 @@ def process_voice_command(
                     "state": get_full_state(),
                 }
 
-            # Case A: "Ramesh ka bill band karo" -> minimize bill view so mechanic can switch bikes (Khata stays OPEN!)
             if not is_khata_close and "bill" in normalized:
                 return {
-                    "status": "ok", "intent": "minimize_bill",
-                    "ui_view": {"view": "home"},
+                    "status": "ok", "intent": "minimize_bill", "ui_view": {"view": "home"},
                     "spoken_reply": "Bill screen se hata diya hai, par khata abhi khula hai. Ab aap doosri gaadi ka bill khol sakte hain.",
                     "alerts": [{"type": "info", "text": "Bill View Closed (Khata Remains Open)"}],
                     "state": get_full_state(),
                 }
 
-            # Case B: "Ramesh ka khata band karo [aur 300 labor likho]" -> finalize Khata, keep records, send UPI
             card = None
             if customer:
                 card = conn.execute("SELECT * FROM job_cards WHERE bike_number = ? AND status = 'open' ORDER BY id DESC LIMIT 1", (customer["bike_number"],)).fetchone()
@@ -676,20 +750,17 @@ def process_voice_command(
             return {
                 "status": "ok", "intent": "checkout", "whatsapp_receipt": receipt,
                 "ui_view": {"view": "b2c_bill", "bill_id": card["id"]},
-                "spoken_reply": (
-                    f"{card['customer_name']} ({card['bike_number']}) ka khata finalize ho gaya. "
-                    f"Total bill {int(new_total)} rupees (labor {int(total_labor)} rupees). Record save hai aur WhatsApp UPI receipt bhej di gayi hai."
-                ),
+                "spoken_reply": f"{card['customer_name']} ({card['bike_number']}) ka khata finalize ho gaya. Total bill {int(new_total)} rupees (labor {int(total_labor)} rupees). Record save hai aur WhatsApp UPI receipt bhej di gayi hai.",
                 "alerts": [{"type": "success", "text": f"Khata Closed: {card['customer_name']} · Total ₹{int(new_total)}"}],
                 "state": get_full_state(),
             }
 
-        # 9. B2B Inbound Restock + Auto-Create New Catalog Item (marked temp for end-of-shift verification)
+        # 9. B2B Inbound Restock + Auto-Create New Catalog Item
         is_b2b = (bool(VENDOR_INBOUND_RE.search(normalized)) or bool(NEW_ITEM_RE.search(normalized))) and not any(k in normalized for k in ["bill kholo", "khata kholo", "lagao", "likho", "daalo", "dalo"])
         if is_b2b:
             clauses = re.split(r"\b(?:aur|and)\b|[,.]", normalized)
             vm = re.search(r"([a-z]+(?:\s+spares|\s+distributors|\s+traders)?)\s+se\b", normalized)
-            vendor_name = vm.group(1).title() if vm else "Local Wholesaler"
+            vendor_name = vm.group(1).title() if vm else ("Gupta Spares" if "gupta" in normalized else "Local Wholesaler")
             spoken_parts, alerts, green_items = [], [], []
 
             for clause in [c.strip() for c in clauses if c.strip()]:
@@ -719,7 +790,7 @@ def process_voice_command(
                             (vendor_name, new_item_name, qty, unit_cost, total_cost, now_iso),
                         )
                         green_items.append(new_item_name)
-                        spoken_parts.append(f"Naya temporary item '{new_item_name}' add ho gaya: {qty} pieces at {int(unit_cost)} rupees each.")
+                        spoken_parts.append(f"Naya temporary item '{new_item_name}' add ho gaya: {qty} pieces from {vendor_name} at {int(unit_cost)} rupees each.")
                         alerts.append({"type": "success", "text": f"New Temp Item: {new_item_name} (+{qty} @ ₹{int(unit_cost)})"})
                     continue
 
