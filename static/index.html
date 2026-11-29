@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#f59e0b" />
   <link rel="manifest" href="/manifest.json" />
-  <title>UstaadVoice — Voice-First Garage Workspace</title>
+  <title>UstaadVoice — Voice-First Garage Assistant</title>
   <style>
     :root { --bg:#090d16; --surface:#111827; --s2:#1a2438; --border:#263248; --text:#f3f4f6; --muted:#9ca3af; --amber:#f59e0b; --green:#10b981; --red:#ef4444; --blue:#3b82f6; --r:14px; }
     * { box-sizing:border-box; margin:0; padding:0; }
@@ -28,9 +28,10 @@
     .btn { padding:7px 11px; font-size:12px; font-weight:600; background:var(--s2); color:var(--text); border:1px solid var(--border); }
     .btn:hover { border-color:var(--amber); }
     .btn.primary { background:var(--amber); color:#090d16; border-color:var(--amber); }
+    .btn.active-mode { background:rgba(16,185,129,0.22); color:#34d399; border-color:var(--green); }
     .btn.danger { background:rgba(239,68,68,0.16); color:#fca5a5; border-color:rgba(239,68,68,0.45); }
 
-    .container { max-width:1320px; margin:0 auto; padding:16px; }
+    .container { max-width:1360px; margin:0 auto; padding:16px; }
     .hero { background:radial-gradient(circle at top center,rgba(16,185,129,0.12),var(--surface) 62%); border:1px solid var(--border); border-radius:var(--r); padding:18px 16px; margin-bottom:16px; display:flex; flex-direction:column; align-items:center; gap:12px; }
     .orb { width:112px; height:112px; border-radius:50%; background:linear-gradient(135deg,#f59e0b,#ea580c); color:#090d16; font-weight:800; font-size:13px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:3px solid rgba(255,255,255,0.22); text-align:center; padding:6px; }
     .orb.standby { background:linear-gradient(135deg,#10b981,#059669); color:#052e16; animation:breathe 2.2s infinite; }
@@ -46,16 +47,13 @@
     .alerts-row { display:flex; flex-wrap:wrap; gap:6px; }
     .clarify-bar { margin-top:4px; padding:10px; border-radius:8px; background:rgba(245,158,11,0.14); border:1px solid var(--amber); display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 
-    .fallback { width:100%; border-top:1px solid var(--border); padding-top:11px; display:flex; flex-direction:column; gap:8px; }
+    .fallback { width:100%; border-top:1px solid var(--border); padding-top:11px; }
     .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
     .cmd-input { flex:1; min-width:200px; font-size:14px; }
-    .chips { display:flex; flex-wrap:wrap; gap:6px; }
-    .chip { font-size:12px; padding:5px 10px; border-radius:999px; background:var(--s2); color:#d1d5db; border:1px solid var(--border); }
-    .chip:hover { border-color:var(--amber); color:#fff; }
 
     .stage { display:flex; flex-direction:column; gap:14px; }
-    .split { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; }
-    @media (max-width:900px) { .split { grid-template-columns:1fr; } }
+    .split, .grid-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+    @media (max-width:920px) { .split, .grid-2 { grid-template-columns:1fr; } }
     .panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:15px; display:flex; flex-direction:column; gap:11px; }
     .panel-title { display:flex; justify-content:space-between; align-items:center; font-size:15px; font-weight:700; border-bottom:1px solid var(--border); padding-bottom:8px; gap:8px; flex-wrap:wrap; }
     .subhead { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:var(--muted); }
@@ -64,11 +62,18 @@
     table { width:100%; border-collapse:collapse; font-size:13px; }
     th,td { text-align:left; padding:7px 6px; border-bottom:1px solid #1f2937; }
     th { color:var(--muted); font-size:12px; }
-
     .hl-green { background:rgba(16,185,129,0.22) !important; border-left:3px solid var(--green); }
     .hl-red { background:rgba(239,68,68,0.22) !important; border-left:3px solid var(--red); }
 
     .bill-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px; border-radius:8px; background:var(--s2); border:1px solid var(--border); font-size:13px; }
+    .job-list { display:flex; flex-direction:column; gap:10px; max-height:420px; overflow-y:auto; }
+    .job-card { background:var(--s2); border:1px solid var(--border); border-radius:10px; padding:11px; }
+    .job-card.open { border-left:4px solid var(--amber); }
+    .job-card.closed { border-left:4px solid var(--green); opacity:0.92; }
+
+    .tabs { display:flex; flex-wrap:wrap; gap:6px; }
+    .tab-btn { padding:6px 10px; font-size:12px; font-weight:600; background:var(--s2); color:var(--muted); border:1px solid var(--border); }
+    .tab-btn.active { background:var(--amber); color:#090d16; border-color:var(--amber); }
     .kpi-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
     @media (max-width:560px) { .kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     .kpi { background:var(--s2); border:1px solid var(--border); border-radius:10px; padding:11px; }
@@ -102,10 +107,11 @@
         <option value="en-IN">Hinglish (en-IN)</option>
         <option value="hi-IN">Hindi (hi-IN)</option>
       </select>
-      <button class="btn" onclick="runDemo('Tutorial shuru karo')">Help / Commands</button>
-      <button class="btn" onclick="runDemo('Manual mode kholo')">Manual Mode</button>
+      <button id="handsOnBtn" class="btn" onclick="toggleHandsOnMode()">Hands-On Mode: OFF</button>
+      <button class="btn" onclick="runCmd('Tutorial shuru karo')">Help / Commands</button>
+      <button class="btn" onclick="runCmd('Manual mode kholo')">Manual Edit</button>
       <button class="btn" onclick="openAccentModal()">Accents</button>
-      <button class="btn danger" onclick="resetDemo()">Reset Demo</button>
+      <button class="btn danger" onclick="resetData()">Reset Data</button>
     </div>
   </header>
 
@@ -117,42 +123,30 @@
       </button>
 
       <div class="status-strip">
-        <span id="shiftBadge" class="badge amber">Tap Orb Once — Plays Voice Tutorial &amp; Starts Shift</span>
+        <span id="shiftBadge" class="badge amber">Tap Orb Once to Start Always-On Voice Shift</span>
         <span class="badge">Auto Audio Reply: ON</span>
         <span id="activeBillBadge" class="badge blue" style="display:none;"></span>
         <button id="stopShiftBtn" class="btn danger" style="display:none;padding:4px 10px;font-size:11px;" onclick="stopShift()">Pause Shift</button>
       </div>
 
       <div id="liveTranscript" class="transcript">
-        Workspace stays clean until you speak. Say "Tutorial shuru karo", "Ramesh ka khata kholo", or "Inventory dikhao".
+        Say "Hey Ustaad" or speak any command directly. Switch to Hands-On Mode anytime to review all tabs at home.
       </div>
 
       <div class="reply-box">
         <div class="reply-head">
-          <span id="ownerStatus">Owner Voiceprint: Loading...</span>
+          <span id="ownerStatus">Loading...</span>
           <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="speakText(lastSpoken)">Replay Audio</button>
         </div>
-        <div id="replyText" class="reply-text">Ready. Tap START SHIFT for the voice tutorial, or speak/type any command below.</div>
+        <div id="replyText" class="reply-text">Ready. Tap START SHIFT to begin hands-free voice billing.</div>
         <div id="alertsRow" class="alerts-row"></div>
         <div id="clarifyBar" class="clarify-bar" style="display:none;"></div>
       </div>
 
       <div class="fallback">
         <div class="row">
-          <input id="cmdInput" class="cmd-input" type="text" placeholder='Speak or type Hinglish (e.g., "Gupta Spares se 10 Spark Plug aaya hazar mein")' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
-          <button class="btn primary" style="padding:8px 15px;" onclick="sendCommand(null,false,'text',false)">Run</button>
-          <button class="btn" onclick="testNoiseDemo()">Test Noise</button>
-        </div>
-        <div class="chips">
-          <button class="chip" onclick="runDemo('Gupta Spares se 10 Spark Plug aaya 1000 mein')">B2B + New Item</button>
-          <button class="chip" onclick="runDemo('Ramesh ke Pulsar 4412 ka bill kholo, bada tyre lagao 2500 mein')">Ramesh Bill</button>
-          <button class="chip" onclick="runDemo('Ramesh ka bill band karo')">Switch Bike</button>
-          <button class="chip" onclick="runDemo('Suresh ka bill kholo, Motul oil lagao 250 mein, 200 labor likho')">Suresh + Loss + Labor</button>
-          <button class="chip" onclick="runDemo('Suresh ka khata band karo')">Close Khata</button>
-          <button class="chip" onclick="runDemo('Galat ho gaya')">Undo / Reverse</button>
-          <button class="chip" onclick="runDemo('Motul oil kis vendor se aaya')">B2B Source</button>
-          <button class="chip" onclick="runDemo('Aaj ka profit dikhao')">Day Profit</button>
-          <button class="chip" onclick="runDemo('Inventory dikhao')">Inventory</button>
+          <input id="cmdInput" class="cmd-input" type="text" placeholder='Type a Hinglish command...' onkeydown="if(event.key==='Enter') sendCommand(null,false,'text',false)" />
+          <button class="btn primary" style="padding:8px 16px;" onclick="sendCommand(null,false,'text',false)">Send</button>
         </div>
       </div>
     </section>
@@ -164,8 +158,8 @@
     <div class="modal">
       <div class="modal-head"><strong>Saved Voice &amp; Accent Memory</strong><button class="btn" onclick="closeModal('accentModal')">Close</button></div>
       <div class="row">
-        <input id="spokenPhraseInput" type="text" placeholder="Spoken (e.g., kala tel)" style="flex:1" />
-        <input id="canonicalInput" type="text" placeholder="Maps to (e.g., Motul Engine Oil)" style="flex:1" />
+        <input id="spokenPhraseInput" type="text" placeholder="Spoken phrase" style="flex:1" />
+        <input id="canonicalInput" type="text" placeholder="Maps to" style="flex:1" />
         <select id="targetTypeSelect"><option value="inventory">Part</option><option value="tool">Tool</option><option value="command">Command</option></select>
         <button class="btn primary" onclick="addAccent()">Add</button>
       </div>
@@ -182,13 +176,14 @@
 
   <script>
     let appState = null, currentView = { view: "home" }, activeBillId = null;
+    let handsOnMode = false, reviewTab = "day";
     let lastSpoken = "Ready. Tap Start Shift to begin.";
     let recognition = null, shiftActive = false, awaitingCommand = false, isSpeaking = false;
     let wakeTimeout = null, restartTimer = null, tutorialPlayed = false;
     let pendingNoise = null, pendingCustomer = null, teachContext = null;
 
     const WAKE_RE = /(?:hey|oye|hello|hi|ok|okay|suno|sun|हे|ओए)?\s*(?:ustaad|ustad|ustadh|start|star|उस्ताद)/i;
-    const GARAGE_INTENT_RE = /(?:bill|khata|kholo|naya|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|padho|mahine|aaj|labor|labour|band|ban|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|honda|save|restock|aaya|liya|kharida|likho|lagao|dalo|daalo|shift|shiv|sikho|sikhiye|sikhao|undo|reverse|hatao|nikalo|remove|galat|galti|vendor|kahan|kisse|inventory|stock|catalog|kam|bacha|rate|tutorial|help|madad|manual|tool|bechne|खाता|बिल|खोलो|बंद|शिफ्ट|शिव|प्रॉफिट|हिसाब|सीखो|सीखिए|नया|रमेश|सुरेश|टायर|मोबिल|पाना|हटाओ|गलत|इन्वेंटरी|मैनुअल|टूल|बेचने)/i;
+    const GARAGE_INTENT_RE = /(?:bill|khata|kholo|naya|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|padho|mahine|aaj|labor|labour|band|ban|bad|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|honda|save|restock|aaya|liya|kharida|likho|lagao|dalo|daalo|shift|shiv|sikho|sikhiye|sikhao|undo|reverse|hatao|nikalo|remove|galat|galti|vendor|kahan|kisse|inventory|stock|catalog|kam|bacha|rate|tutorial|help|madad|manual|tool|bechne|kiska|khula|kula|खाता|बिल|खोलो|बंद|शिफ्ट|शिव|प्रॉफिट|हिसाब|सीखो|सीखिए|नया|रमेश|सुरेश|टायर|मोबिल|पाना|हटाओ|गलत|इन्वेंटरी|मैनुअल|टूल|बेचने)/i;
 
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     const rs = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
@@ -213,6 +208,15 @@
       return data;
     }
 
+    function toggleHandsOnMode() {
+      handsOnMode = !handsOnMode;
+      const btn = document.getElementById("handsOnBtn");
+      btn.textContent = handsOnMode ? "Hands-On Mode: ON" : "Hands-On Mode: OFF";
+      btn.classList.toggle("active-mode", handsOnMode);
+      if (handsOnMode && shiftActive) stopShift();
+      renderStage();
+    }
+
     function updateOrbUI() {
       const orb = document.getElementById("voiceOrb"), lbl = document.getElementById("orbLabel");
       const badge = document.getElementById("shiftBadge"), stopBtn = document.getElementById("stopShiftBtn");
@@ -221,7 +225,7 @@
       if (!shiftActive) {
         lbl.textContent = "START SHIFT";
         badge.className = "badge amber";
-        badge.textContent = "Shift Paused — Tap Orb to Start Always-On Listening";
+        badge.textContent = handsOnMode ? "Hands-On Review Mode Active (All Tabs Visible)" : "Shift Paused — Tap Orb to Start Voice Shift";
         stopBtn.style.display = "none";
       } else if (teachContext || awaitingCommand || pendingNoise || pendingCustomer) {
         orb.classList.add("awake");
@@ -263,7 +267,8 @@
 
     function handleOrbTap() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { setReply("Live mic needs Chrome or Edge. Use text or chips below.", [{ type:"warning", text:"Mic unavailable" }]); return; }
+      if (!SR) { setReply("Live mic needs Chrome or Edge.", [{ type:"warning", text:"Mic unavailable" }]); return; }
+      if (handsOnMode) toggleHandsOnMode();
       const firstStart = !shiftActive && !tutorialPlayed;
       shiftActive = true; awaitingCommand = true; playChime(820);
       if (firstStart) {
@@ -279,7 +284,7 @@
       shiftActive = false; awaitingCommand = false; teachContext = null;
       clearTimeout(wakeTimeout); clearTimeout(restartTimer);
       if (recognition) { recognition.onend = null; try { recognition.abort(); } catch (_) {} }
-      document.getElementById("liveTranscript").textContent = 'Shift paused. Tap "START SHIFT" to resume.';
+      document.getElementById("liveTranscript").textContent = 'Shift paused. Tap "START SHIFT" to resume voice mode, or use Hands-On Mode to review.';
       updateOrbUI();
     }
 
@@ -333,8 +338,7 @@
       updateOrbUI();
     }
 
-    function runDemo(cmd) { document.getElementById("cmdInput").value = cmd; sendCommand(cmd, false, "text", false); }
-    function testNoiseDemo() { sendCommand("Ramesh ke Pulsar 4412 mein ek small MRF tire lagao 1200 mein", false, "voice", true); }
+    function runCmd(cmd) { document.getElementById("cmdInput").value = cmd; sendCommand(cmd, false, "text", false); }
 
     async function sendCommand(overrideText = null, noiseConfirmed = false, inputMode = "text", loudDetected = false) {
       const text = (overrideText !== null ? overrideText : document.getElementById("cmdInput").value).trim();
@@ -350,6 +354,7 @@
         appState = data.state;
         teachContext = data.teach_context || null;
         if (data.ui_view) {
+          if (handsOnMode && data.ui_view.view === "manual") handsOnMode = false;
           currentView = data.ui_view;
           activeBillId = data.ui_view.view === "b2c_bill" ? data.ui_view.bill_id : (data.intent === "minimize_bill" ? null : activeBillId);
         }
@@ -370,7 +375,7 @@
 
     function renderItemTypeButtons() {
       const bar = document.getElementById("clarifyBar"); bar.style.display = "flex";
-      bar.innerHTML = `<strong style="color:#fbbf24;">Yeh Tool hai ki Bechne ke liye? (Say or Tap):</strong>`;
+      bar.innerHTML = `<strong style="color:#fbbf24;">Yeh Tool hai ki Bechne ke liye?</strong>`;
       [["Bechne Ke Liye (Sellable)", "Bechne ke liye"], ["Tool Hai (Shop Tool)", "Tool hai"]].forEach(([l, v]) => {
         const b = document.createElement("button"); b.className = v.includes("Bechne") ? "btn primary" : "btn"; b.textContent = l;
         b.onclick = () => sendCommand(v, false, "text", false); bar.appendChild(b);
@@ -416,6 +421,22 @@
       }).join("")}</tbody></table></div>`;
     }
 
+    function renderProfitBody(focus) {
+      const a = appState.analytics;
+      if (focus === "day" || focus === "month") {
+        const d = a[focus], cls = d.net_profit >= 0 ? "pos" : "neg";
+        return `<div class="kpi-grid"><div class="kpi"><div class="kpi-label">Gross Sales</div><div class="kpi-val">${rs(d.gross_sales)}</div></div><div class="kpi"><div class="kpi-label">Piece Profit</div><div class="kpi-val pos">+${rs(d.piece_profit)}</div></div><div class="kpi"><div class="kpi-label">Piece Loss</div><div class="kpi-val neg">-${rs(d.piece_loss)}</div></div><div class="kpi"><div class="kpi-label">Labor Earned</div><div class="kpi-val pos">+${rs(d.labor_earned)}</div></div><div class="kpi"><div class="kpi-label">Tool Expenses</div><div class="kpi-val warn">-${rs(d.tool_expenses)}</div></div><div class="kpi"><div class="kpi-label">Net ${focus==="day"?"Today":"30-Day"}</div><div class="kpi-val ${cls}">${d.net_profit>=0?"+":"-"}${rs(Math.abs(d.net_profit))}</div></div></div>`;
+      }
+      if (focus === "people") {
+        return `<div class="table-wrap"><table><thead><tr><th>Person</th><th>Role</th><th>Total</th><th>Net Profit</th></tr></thead><tbody>${a.people.map((p) => `<tr><td><strong>${esc(p.name)}</strong></td><td>${esc(p.role)}</td><td>${rs(p.total_billed || p.total_purchased)}</td><td class="${(p.net_profit||0)>=0?"pos":"neg"}">${p.role==="Customer"?rs(p.net_profit):"-"}</td></tr>`).join("")}</tbody></table></div>`;
+      }
+      if (focus === "person" && a.selected_person) {
+        const p = a.selected_person;
+        return `<div class="kpi-grid"><div class="kpi"><div class="kpi-label">${esc(p.name)} (${esc(p.role)})</div><div class="kpi-val">${rs(p.total_billed || p.total_purchased)}</div></div><div class="kpi"><div class="kpi-label">Lifetime Net Profit</div><div class="kpi-val pos">${rs(p.net_profit || 0)}</div></div></div>`;
+      }
+      return `<div class="table-wrap"><table><thead><tr><th>Part</th><th>Cost</th><th>Sold</th><th>Margin</th></tr></thead><tbody>${a.piece_audit.map((p) => `<tr class="${p.is_loss?"hl-red":""}"><td>${esc(p.item_name)} (${p.qty}x)</td><td>${rs(p.unit_cost)}</td><td>${rs(p.selling_price)}</td><td class="${p.is_loss?"neg":"pos"}"><strong>${p.is_loss?"-":"+"}${rs(Math.abs(p.piece_margin))}</strong></td></tr>`).join("")}</tbody></table></div>`;
+    }
+
     function renderAll() {
       if (!appState) return;
       document.getElementById("engineBadge").textContent = appState.engine_mode;
@@ -425,36 +446,71 @@
       renderAccentList(); renderStage(); updateOrbUI();
     }
 
+    function setReviewTab(t) { reviewTab = t; renderStage(); }
+
     function renderStage() {
       const stage = document.getElementById("workspaceStage");
-      const v = currentView.view || "home", hl = currentView.highlights || {};
+      if (!appState) return;
 
+      // HANDS-ON HOME REVIEW MODE: Shows ALL 4 Tabs/Panels at once
+      if (handsOnMode) {
+        const jobsHtml = appState.job_cards.length ? appState.job_cards.map((card) => `
+          <div class="job-card ${card.status}">
+            <div class="row" style="justify-content:space-between;margin-bottom:6px;"><strong>${esc(card.customer_name)} · <span style="color:#fbbf24;">${esc(card.bike_number)}</span></strong><span class="badge ${card.status==="open"?"amber":""}">${card.status.toUpperCase()}</span></div>
+            ${card.items.map((it) => `<div class="row" style="justify-content:space-between;font-size:12px;padding:3px 0;border-top:1px dashed #2d3a54;"><span>${it.qty}x ${esc(it.item_name)} (${rs(it.selling_price)})</span><span class="${it.piece_margin<0?"neg":"pos"}">${it.piece_margin<0?"-":"+"}${rs(Math.abs(it.piece_margin))}</span></div>`).join("") || `<div style="font-size:12px;color:var(--muted);">No parts added.</div>`}
+            <div class="row" style="justify-content:space-between;font-weight:700;font-size:13px;margin-top:6px;padding-top:5px;border-top:1px solid var(--border);"><span>Labor: ${rs(card.labor_charge)}</span><span>Total: ${rs(card.total_bill)}</span></div>
+          </div>`).join("") : `<div style="color:var(--muted);font-size:13px;">No bills recorded yet.</div>`;
+
+        stage.innerHTML = `<div class="grid-2">
+          <article class="panel">
+            <div class="panel-title"><span>1. Sellable Inventory &amp; Shop Tools</span><button class="btn" onclick="handsOnMode=false;currentView={view:'manual'};renderStage()">Edit Manually</button></div>
+            ${renderInventoryTable("all", {})}
+            <div class="subhead">Non-Sellable Working Shop Tools</div>
+            <div class="table-wrap"><table><thead><tr><th>Tool</th><th>Expense</th><th>Date</th></tr></thead><tbody>${appState.working_shop_tools.map((t) => `<tr><td>${esc(t.tool_name)}</td><td class="neg">-${rs(t.expense_cost)}</td><td style="color:var(--muted);">${esc(t.purchased_at.slice(0,10))}</td></tr>`).join("")}</tbody></table></div>
+          </article>
+          <article class="panel">
+            <div class="panel-title"><span>2. All Khatas &amp; Bills (${appState.job_cards.length})</span><span class="badge amber">Open &amp; Closed</span></div>
+            <div class="job-list">${jobsHtml}</div>
+          </article>
+          <article class="panel">
+            <div class="panel-title"><span>3. Full P&amp;L Review Hub</span></div>
+            <div class="tabs">
+              ${[["day","Today"],["month","30-Day"],["people","People"],["pieces","Piece Audit"]].map(([k,l]) => `<button class="tab-btn ${reviewTab===k?"active":""}" onclick="setReviewTab('${k}')">${l}</button>`).join("")}
+            </div>
+            ${renderProfitBody(reviewTab)}
+          </article>
+          <article class="panel">
+            <div class="panel-title"><span>4. B2B Wholesale Vendor Log</span></div>
+            <div class="table-wrap"><table><thead><tr><th>Vendor</th><th>Item</th><th>Qty</th><th>Unit Cost</th><th>Total</th></tr></thead><tbody>${appState.vendor_logs.map((v) => `<tr><td><strong>${esc(v.vendor_name)}</strong></td><td>${esc(v.item_name)}</td><td>${v.qty}</td><td>${rs(v.unit_cost)}</td><td><strong>${rs(v.total_paid)}</strong></td></tr>`).join("")}</tbody></table></div>
+          </article>
+        </div>`;
+        return;
+      }
+
+      // VOICE-FIRST SHIFT MODE: Only renders the requested view
+      const v = currentView.view || "home", hl = currentView.highlights || {};
       if (v === "home") {
-        stage.innerHTML = `<div class="home-hint"><strong>Clean Voice-First Workspace</strong><br/>No clutter—only the view you ask for opens here. Tap <strong>Help / Commands</strong> or say <em>"Tutorial shuru karo"</em> to see all commands.</div>`;
+        stage.innerHTML = `<div class="home-hint"><strong>Voice-First Shift Workspace</strong><br/>Speak any command to open a view, or tap <strong>Hands-On Mode</strong> above to review all tabs at home.</div>`;
         return;
       }
 
       if (v === "tutorial") {
         stage.innerHTML = `<article class="panel">
-          <div class="panel-title"><span>Complete UstaadVoice Command Menu (Go Slow for Best AI Accuracy)</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
+          <div class="panel-title"><span>Complete UstaadVoice Command Menu</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
           <div class="table-wrap"><table><thead><tr><th>Category</th><th>Say This (Hinglish / Hindi)</th><th>What It Does</th></tr></thead><tbody>
             <tr><td><strong>Wake Word</strong></td><td>"Hey Ustaad" / "Oye Ustaad"</td><td>Wakes hands-free mode or runs a command in one breath.</td></tr>
             <tr><td><strong>Open Khata</strong></td><td>"Ramesh ka khata kholo" / "Amit ka naya khata kholo"</td><td>Opens Khata (creates usable TEMP customer if new).</td></tr>
-            <tr><td><strong>Open / Switch Bill</strong></td><td>"Ramesh ka bill kholo" → "Ramesh ka bill band karo"</td><td>Opens that bike's bill + live inventory; closes view to switch bikes while keeping Khata open.</td></tr>
-            <tr><td><strong>Parts + Loss Alert</strong></td><td>"Bada tyre lagao 2500 mein, Motul oil 250 mein"</td><td>Bills parts (works on TEMP items too); flashes red PIECE LOSS if below cost.</td></tr>
+            <tr><td><strong>Open / Switch Bill</strong></td><td>"Ramesh ka bill kholo" → "Ramesh ka bill band karo"</td><td>Opens that bike's bill + live inventory; minimizes view to switch bikes while keeping Khata open.</td></tr>
+            <tr><td><strong>Parts + Loss Alert</strong></td><td>"2 chota tayar likho" / "Motul oil 250 mein"</td><td>Bills parts (works on TEMP items too); flashes red PIECE LOSS if below cost.</td></tr>
             <tr><td><strong>Direct Labor</strong></td><td>"200 labor likho" / "300 majduri jodo"</td><td>Adds labor directly into the active bill.</td></tr>
-            <tr><td><strong>Finalize Khata</strong></td><td>"Suresh ka khata band karo" / "Ramesh ka khata band karo aur 300 labor likho"</td><td>Closes Khata permanently (locked from reverse) + sends WhatsApp UPI receipt.</td></tr>
+            <tr><td><strong>Finalize Khata</strong></td><td>"Suresh ka khata band karo"</td><td>Closes Khata permanently (locked from reverse) + sends WhatsApp UPI receipt.</td></tr>
             <tr><td><strong>B2B + New Item</strong></td><td>"Gupta Spares se 10 Spark Plug aaya hazar mein"</td><td>Restocks known items (green). For brand-new items, asks: <em>"Yeh tool hai ki bechne ke liye?"</em></td></tr>
             <tr><td><strong>Block Tool Sale</strong></td><td>"4412 ke bill mein wrench add karo"</td><td>Blocks accidental billing of non-sellable shop tools.</td></tr>
             <tr><td><strong>Reverse / Undo</strong></td><td>"Galat ho gaya" / "Undo karo" / "4412 ke bill se Motul oil hatao"</td><td>Reverses last B2C/B2B/tool entry. Blocked if B2B stock is used or Khata is closed.</td></tr>
-            <tr><td><strong>Inspect Bill</strong></td><td>"4412 ke bill mein kya kya laga hai?" / "Ramesh ka bill padho"</td><td>Reads all parts, labor, and total of that bill aloud.</td></tr>
-            <tr><td><strong>Open Khatas</strong></td><td>"Abhi kis kis ka bill khula hai?"</td><td>Lists all currently open Khatas and running totals.</td></tr>
-            <tr><td><strong>B2B Vendor Source</strong></td><td>"Motul oil kis vendor se aaya?"</td><td>Shows which B2B vendor supplied that part and at what unit cost.</td></tr>
-            <tr><td><strong>Inventory &amp; Rates</strong></td><td>"Inventory dikhao" · "Oil inventory" · "Low stock" · "Motul oil kitna bacha hai?"</td><td>Shows full/partial/low-stock inventory or speaks stock count &amp; cost.</td></tr>
-            <tr><td><strong>Focused Profit</strong></td><td>"Aaj ka profit" · "Mahine ka profit" · "Ramesh ka hisaab" · "Piece loss dikhao"</td><td>Opens ONLY the requested profit view and announces it aloud.</td></tr>
-            <tr><td><strong>Voice Learning</strong></td><td>"Kuch naya sikho" (or say unknown phrase → "Haan")</td><td>2-way voice conversation to teach custom commands or accents.</td></tr>
-            <tr><td><strong>Manual Mode</strong></td><td>"Manual mode kholo"</td><td>Edit inventory/stock/costs and finalize temporary shift names.</td></tr>
-            <tr><td><strong>Pause Shift</strong></td><td>"Shift band kar do" / "Mic band karo"</td><td>Pauses always-on mic and opens Manual Mode if temp names need review.</td></tr>
+            <tr><td><strong>Inspect &amp; Open Bills</strong></td><td>"4412 ke bill mein kya kya laga hai?" · "Abhi kiska khata khula hai?"</td><td>Reads bill items aloud or lists all open Khatas.</td></tr>
+            <tr><td><strong>B2B Source &amp; Stock</strong></td><td>"Motul oil kis vendor se aaya?" · "Inventory dikhao" · "Low stock"</td><td>Shows vendor source, full/partial/low-stock inventory, or speaks rate &amp; count.</td></tr>
+            <tr><td><strong>Focused Profit</strong></td><td>"Aaj ka profit" · "Mahine ka profit" · "Ramesh ka hisaab" · "Piece loss"</td><td>Opens ONLY the requested profit view and announces it aloud.</td></tr>
+            <tr><td><strong>Learn &amp; Manual</strong></td><td>"Kuch naya sikho" · "Manual mode kholo" · "Shift band kar do"</td><td>2-way voice learning, manual editing, or hands-free shift pause.</td></tr>
           </tbody></table></div></article>`;
         return;
       }
@@ -486,7 +542,7 @@
             <div class="panel-title"><span>Active Bill: ${esc(card.customer_name)} (${esc(card.bike_number)})</span><span class="badge ${card.status==="open"?"amber":""}">${card.status.toUpperCase()}</span></div>
             ${itemsHtml}
             <div class="bill-item" style="font-weight:700;"><span>Labor: ${rs(card.labor_charge)}</span><span style="font-size:16px;">Total: ${rs(card.total_bill)}</span></div>
-            <div class="row"><button class="btn" onclick="runDemo('${esc(card.customer_name)} ka bill band karo')">Close Bill View</button><button class="btn primary" onclick="runDemo('${esc(card.bike_number)} ka khata band karo')">Finalize Khata + UPI</button></div>
+            <div class="row"><button class="btn" onclick="runCmd('${esc(card.customer_name)} ka bill band karo')">Close Bill View</button><button class="btn primary" onclick="runCmd('${esc(card.bike_number)} ka khata band karo')">Finalize Khata + UPI</button></div>
           </article>
           <article class="panel"><div class="panel-title"><span>Live Inventory (Deducted = Red · Restored = Green)</span></div>${renderInventoryTable("all", hl)}</article>
         </div>`;
@@ -499,29 +555,19 @@
       }
 
       if (v === "profit") {
-        const focus = currentView.profit_focus || "day", a = appState.analytics;
-        let body = "";
-        if (focus === "day" || focus === "month") {
-          const d = a[focus], cls = d.net_profit >= 0 ? "pos" : "neg";
-          body = `<div class="kpi-grid"><div class="kpi"><div class="kpi-label">Gross Sales</div><div class="kpi-val">${rs(d.gross_sales)}</div></div><div class="kpi"><div class="kpi-label">Piece Profit</div><div class="kpi-val pos">+${rs(d.piece_profit)}</div></div><div class="kpi"><div class="kpi-label">Piece Loss</div><div class="kpi-val neg">-${rs(d.piece_loss)}</div></div><div class="kpi"><div class="kpi-label">Labor Earned</div><div class="kpi-val pos">+${rs(d.labor_earned)}</div></div><div class="kpi"><div class="kpi-label">Tool Expenses</div><div class="kpi-val warn">-${rs(d.tool_expenses)}</div></div><div class="kpi"><div class="kpi-label">Net ${focus==="day"?"Today":"30-Day"}</div><div class="kpi-val ${cls}">${d.net_profit>=0?"+":"-"}${rs(Math.abs(d.net_profit))}</div></div></div>`;
-        } else if (focus === "person" && a.selected_person) {
-          const p = a.selected_person;
-          body = `<div class="kpi-grid"><div class="kpi"><div class="kpi-label">${esc(p.name)} (${esc(p.role)})</div><div class="kpi-val">${rs(p.total_billed || p.total_purchased)}</div></div><div class="kpi"><div class="kpi-label">Lifetime Net Profit</div><div class="kpi-val pos">${rs(p.net_profit || 0)}</div></div></div>`;
-        } else {
-          body = `<div class="table-wrap"><table><thead><tr><th>Part</th><th>Cost</th><th>Sold</th><th>Margin</th></tr></thead><tbody>${a.piece_audit.map((p) => `<tr class="${p.is_loss?"hl-red":""}"><td>${esc(p.item_name)} (${p.qty}x)</td><td>${rs(p.unit_cost)}</td><td>${rs(p.selling_price)}</td><td class="${p.is_loss?"neg":"pos"}"><strong>${p.is_loss?"-":"+"}${rs(Math.abs(p.piece_margin))}</strong></td></tr>`).join("")}</tbody></table></div>`;
-        }
-        stage.innerHTML = `<article class="panel"><div class="panel-title"><span>Profit View: ${esc(focus.toUpperCase())}</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>${body}</article>`;
+        const focus = currentView.profit_focus || "day";
+        stage.innerHTML = `<article class="panel"><div class="panel-title"><span>Profit View: ${esc(focus.toUpperCase())}</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>${renderProfitBody(focus)}</article>`;
         return;
       }
 
       if (v === "manual") {
         stage.innerHTML = `<article class="panel">
-          <div class="panel-title"><span>Self Manual Mode — Edit Inventory &amp; Finalize Temp Names</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
-          <div class="subhead">Add New Inventory Item Manually</div>
+          <div class="panel-title"><span>Manual Edit Mode — Inventory &amp; Temporary Names</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
+          <div class="subhead">Add New Inventory Item</div>
           <div class="row"><input id="mNewName" placeholder="Item Name" style="flex:1" /><input id="mNewCat" value="Spare Parts" style="width:120px" /><input id="mNewQty" type="number" value="10" style="width:75px" /><input id="mNewCost" type="number" value="100" style="width:90px" /><button class="btn primary" onclick="saveManualInv(null)">Add</button></div>
-          <div class="subhead">Edit Existing &amp; Temporary Inventory</div>
+          <div class="subhead">Edit Inventory</div>
           ${appState.sellable_inventory.map((it) => `<div class="manual-row"><input id="invN_${it.id}" value="${esc(it.name)}" /><input id="invC_${it.id}" value="${esc(it.category)}" /><input id="invQ_${it.id}" type="number" value="${it.stock_qty}" /><input id="invP_${it.id}" type="number" value="${it.unit_cost}" /><button class="btn ${it.is_temp?"primary":""}" onclick="saveManualInv(${it.id})">${it.is_temp?"Confirm":"Save"}</button></div>`).join("")}
-          <div class="subhead">Finalize Customers &amp; Temporary Shift Names</div>
+          <div class="subhead">Customers &amp; Temporary Shift Names</div>
           ${appState.customers.map((c) => `<div class="manual-row"><input id="custN_${c.id}" value="${esc(c.name)}" /><input id="custB_${c.id}" value="${esc(c.bike_number)}" /><input id="custP_${c.id}" value="${esc(c.phone)}" /><span>${c.is_temp?'<span class="badge amber">TEMP</span>':'<span class="badge">SAVED</span>'}</span><button class="btn ${c.is_temp?"primary":""}" onclick="saveManualCust(${c.id})">${c.is_temp?"Confirm":"Save"}</button></div>`).join("")}
         </article>`;
       }
@@ -554,10 +600,10 @@
       document.getElementById("receiptBody").innerHTML = `<div><strong>${esc(r.customer_name)}</strong> (${esc(r.bike_number)})</div><table><thead><tr><th>Item</th><th>Qty</th><th>Price</th></tr></thead><tbody>${r.items.map((i)=>`<tr><td>${esc(i.item_name)}</td><td>${i.qty}</td><td>${rs(i.selling_price*i.qty)}</td></tr>`).join("")}<tr><td><strong>Labor</strong></td><td>-</td><td>${rs(r.labor_charge)}</td></tr><tr><td><strong>Total</strong></td><td></td><td><strong class="pos">${rs(r.total_bill)}</strong></td></tr></tbody></table><div class="upi-box">${esc(r.upi_link)}</div>`;
       document.getElementById("receiptModal").classList.add("open");
     }
-    async function resetDemo() {
+    async function resetData() {
       const data = await safeFetch("/api/reset", { method:"POST" });
       teachContext = null; activeBillId = null; currentView = { view: "home" };
-      appState = data.state; renderAll(); setReply(data.spoken_reply, [{ type:"info", text:"Reset to clean slate (0 bills)." }]);
+      appState = data.state; renderAll(); setReply(data.spoken_reply, [{ type:"info", text:"Data reset (0 bills)." }]);
     }
     async function init() { try { appState = await safeFetch("/api/state"); renderAll(); } catch (e) { setReply("Error: " + e.message, [{ type:"danger", text:e.message }]); } }
     init();
