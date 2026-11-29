@@ -31,9 +31,31 @@
     .btn.active-mode { background:rgba(16,185,129,0.22); color:#34d399; border-color:var(--green); }
     .btn.danger { background:rgba(239,68,68,0.16); color:#fca5a5; border-color:rgba(239,68,68,0.45); }
 
+    /* Interactive Self-Intro Tour Highlight */
+    .tour-highlight {
+      outline: 3px solid #f59e0b !important;
+      box-shadow: 0 0 0 6px rgba(245,158,11,0.38), 0 0 24px rgba(245,158,11,0.75) !important;
+      transform: scale(1.06);
+      position: relative;
+      z-index: 40;
+    }
+    .tour-bar {
+      width:100%; padding:10px 14px; border-radius:10px;
+      background:rgba(245,158,11,0.16); border:1px solid var(--amber);
+      display:none; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    }
+    .tour-bar.active { display:flex; }
+
+    /* First-Time Start Shift Gate Banner */
+    .welcome-gate {
+      width:100%; padding:12px 14px; border-radius:10px;
+      background:rgba(59,130,246,0.14); border:1px solid var(--blue);
+      text-align:center; font-size:14px; color:#dbeafe;
+    }
+
     .container { max-width:1360px; margin:0 auto; padding:16px; }
     .hero { background:radial-gradient(circle at top center,rgba(16,185,129,0.12),var(--surface) 62%); border:1px solid var(--border); border-radius:var(--r); padding:18px 16px; margin-bottom:16px; display:flex; flex-direction:column; align-items:center; gap:12px; }
-    .orb { width:112px; height:112px; border-radius:50%; background:linear-gradient(135deg,#f59e0b,#ea580c); color:#090d16; font-weight:800; font-size:13px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:3px solid rgba(255,255,255,0.22); text-align:center; padding:6px; }
+    .orb { width:116px; height:116px; border-radius:50%; background:linear-gradient(135deg,#f59e0b,#ea580c); color:#090d16; font-weight:800; font-size:13px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:3px solid rgba(255,255,255,0.22); text-align:center; padding:6px; }
     .orb.standby { background:linear-gradient(135deg,#10b981,#059669); color:#052e16; animation:breathe 2.2s infinite; }
     .orb.awake { background:linear-gradient(135deg,#ef4444,#dc2626); color:#fff; animation:pulse 1s infinite; }
     @keyframes breathe { 0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,0.5);} 50%{box-shadow:0 0 0 18px rgba(16,185,129,0);} }
@@ -108,29 +130,38 @@
         <option value="hi-IN">Hindi (hi-IN)</option>
       </select>
       <button id="handsOnBtn" class="btn" onclick="toggleHandsOnMode()">Hands-On Mode: OFF</button>
-      <button class="btn" onclick="runCmd('Tutorial shuru karo')">Help / Commands</button>
-      <button class="btn" onclick="runCmd('Manual mode kholo')">Manual Edit</button>
-      <button class="btn" onclick="openAccentModal()">Accents</button>
-      <button class="btn danger" onclick="resetData()">Reset Data</button>
+      <button id="helpBtn" class="btn" onclick="openHelpPanel()">Help / Commands</button>
+      <button id="manualBtn" class="btn" onclick="openManualView()">Manual Edit</button>
+      <button id="accentsBtn" class="btn" onclick="openAccentModal()">Accents</button>
+      <button id="resetBtn" class="btn danger" onclick="resetData()">Reset Data</button>
     </div>
   </header>
 
   <main class="container">
     <section class="hero">
+      <div id="welcomeGate" class="welcome-gate" style="display:none;">
+        <strong>Welcome to UstaadVoice!</strong> Tap <strong>START SHIFT</strong> below to unlock audio and let UstaadVoice introduce itself.
+      </div>
+
+      <div id="tourBar" class="tour-bar">
+        <span id="tourStepLabel" style="font-weight:700;color:#fef3c7;">Self-Introduction Tour</span>
+        <button class="btn danger" style="padding:4px 10px;font-size:11px;" onclick="skipTour()">Skip Intro</button>
+      </div>
+
       <button id="voiceOrb" class="orb" onclick="handleOrbTap()">
         <span style="font-size:26px;">🎙️</span>
         <span id="orbLabel">START SHIFT</span>
       </button>
 
       <div class="status-strip">
-        <span id="shiftBadge" class="badge amber">Tap Orb Once to Start Always-On Voice Shift</span>
+        <span id="shiftBadge" class="badge amber">Tap START SHIFT to Begin</span>
         <span class="badge">Auto Audio Reply: ON</span>
         <span id="activeBillBadge" class="badge blue" style="display:none;"></span>
         <button id="stopShiftBtn" class="btn danger" style="display:none;padding:4px 10px;font-size:11px;" onclick="stopShift()">Pause Shift</button>
       </div>
 
       <div id="liveTranscript" class="transcript">
-        Say "Hey Ustaad" or speak any command directly. Switch to Hands-On Mode anytime to review all tabs at home.
+        Say "Hey Ustaad" or speak any command directly.
       </div>
 
       <div class="reply-box">
@@ -138,7 +169,7 @@
           <span id="ownerStatus">Loading...</span>
           <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="speakText(lastSpoken)">Replay Audio</button>
         </div>
-        <div id="replyText" class="reply-text">Ready. Tap START SHIFT to begin hands-free voice billing.</div>
+        <div id="replyText" class="reply-text">Ready. Tap START SHIFT to begin.</div>
         <div id="alertsRow" class="alerts-row"></div>
         <div id="clarifyBar" class="clarify-bar" style="display:none;"></div>
       </div>
@@ -176,12 +207,13 @@
 
   <script>
     let appState = null, currentView = { view: "home" }, activeBillId = null;
-    let handsOnMode = false, reviewTab = "day";
+    let handsOnMode = false, reviewTab = "day", tourRunning = false, tourToken = 0;
     let lastSpoken = "Ready. Tap Start Shift to begin.";
     let recognition = null, shiftActive = false, awaitingCommand = false, isSpeaking = false;
-    let wakeTimeout = null, restartTimer = null, tutorialPlayed = false;
+    let wakeTimeout = null, restartTimer = null;
     let pendingNoise = null, pendingCustomer = null, teachContext = null;
 
+    const INTRO_KEY = "ustaad_intro_done_v1";
     const WAKE_RE = /(?:hey|oye|hello|hi|ok|okay|suno|sun|हे|ओए)?\s*(?:ustaad|ustad|ustadh|start|star|उस्ताद)/i;
     const GARAGE_INTENT_RE = /(?:bill|khata|kholo|naya|tire|tyre|tayar|mrf|oil|mobil|motul|castrol|clutch|brake|wrench|pana|paana|jack|profit|loss|hisaab|hisab|summary|dikhao|batao|padho|mahine|aaj|labor|labour|band|ban|bad|close|checkout|receipt|ramesh|suresh|vikram|gupta|pulsar|splendor|activa|bullet|honda|save|restock|aaya|liya|kharida|likho|lagao|dalo|daalo|shift|shiv|sikho|sikhiye|sikhao|undo|reverse|hatao|nikalo|remove|galat|galti|vendor|kahan|kisse|inventory|stock|catalog|kam|bacha|rate|tutorial|help|madad|manual|tool|bechne|kiska|khula|kula|खाता|बिल|खोलो|बंद|शिफ्ट|शिव|प्रॉफिट|हिसाब|सीखो|सीखिए|नया|रमेश|सुरेश|टायर|मोबिल|पाना|हटाओ|गलत|इन्वेंटरी|मैनुअल|टूल|बेचने)/i;
 
@@ -208,7 +240,146 @@
       return data;
     }
 
+    function clearHighlights() {
+      document.querySelectorAll(".tour-highlight").forEach((el) => el.classList.remove("tour-highlight"));
+    }
+
+    function highlightEl(id) {
+      clearHighlights();
+      const el = document.getElementById(id);
+      if (el) el.classList.add("tour-highlight");
+    }
+
+    // ONE-TIME DETAILED SELF-INTRODUCTION TOUR (Highlights buttons & opens/closes tabs as it speaks)
+    function startSelfIntroTour() {
+      tourRunning = true;
+      tourToken += 1;
+      const myToken = tourToken;
+      document.getElementById("welcomeGate").style.display = "none";
+      document.getElementById("tourBar").classList.add("active");
+      if (recognition) { try { recognition.abort(); } catch (_) {} }
+
+      const steps = [
+        {
+          label: "Step 1/6 · Hands-Free Voice Shift",
+          el: "voiceOrb",
+          action: () => { handsOnMode = false; currentView = { view: "home" }; renderStage(); },
+          say: "Namaste! Main hoon UstaadVoice—aapka hands-free Hinglish garage assistant. Aapne Start Shift dabaya, ab main bina haath lagaye sununga. Bas 'Hey Ustaad' boliye ya seedha command dijiye, aur thoda dheere boliye taaki hisaab bilkul sahi ho."
+        },
+        {
+          label: "Step 2/6 · Khata vs. Bill & Live Inventory",
+          el: null,
+          action: () => { handsOnMode = false; currentView = { view: "inventory", inventory_filter: "all" }; renderStage(); },
+          say: "Kaam ke dauran screen bilkul saaf rehti hai aur sirf wahi khulta hai jo aap maangein. Naye customer ke liye boliye 'Ramesh ka khata kholo', parts aur labor ke liye 'bill kholo', doosri gaadi par jaane ke liye 'bill band karo', aur final WhatsApp UPI bill ke liye 'khata band karo'."
+        },
+        {
+          label: "Step 3/6 · B2B Stock, Tool Check & Undo",
+          el: null,
+          action: () => { handsOnMode = false; currentView = { view: "b2b" }; renderStage(); },
+          say: "B2B stock aane par main khud puchunga ki naya saman tool hai ya bechne ke liye—aur temporary saman turant customer bill mein use ho sakta hai. Galti hone par 'Galat ho gaya' bol kar reverse kar sakte hain, aur 'Kuch naya sikho' bol kar mujhe naye commands sikha sakte hain."
+        },
+        {
+          label: "Step 4/6 · Hands-On Home Review Mode",
+          el: "handsOnBtn",
+          action: () => { handsOnMode = true; document.getElementById("handsOnBtn").classList.add("active-mode"); document.getElementById("handsOnBtn").textContent = "Hands-On Mode: ON"; renderStage(); },
+          say: "Din bhar ke baad ghar jaakar poora hisaab dekhne ke liye upar Hands-On Mode button hai—isse saare tabs, inventory, bills, profit, aur B2B vendor logs ek saath khul jaate hain."
+        },
+        {
+          label: "Step 5/6 · Manual Edit, Accents & Shift End",
+          el: "manualBtn",
+          action: () => { handsOnMode = false; document.getElementById("handsOnBtn").classList.remove("active-mode"); document.getElementById("handsOnBtn").textContent = "Hands-On Mode: OFF"; currentView = { view: "manual" }; renderStage(); },
+          say: "Shift khatam karne ke liye boliye 'Shift band kar do'. Agar koi temporary naam ya stock khud theek karna ho, toh upar Manual Edit aur Accents button hamesha taiyaar hain."
+        },
+        {
+          label: "Step 6/6 · Quick Help & Ready to Work",
+          el: "helpBtn",
+          action: () => { handsOnMode = false; currentView = { view: "home" }; renderStage(); },
+          say: "Kabhi bhi commands bhool jayein toh upar Help button dabaiye ya sirf 'Help' boliye. Ab main taiyaar hoon Ustaad—boliye kya kaam karna hai!"
+        }
+      ];
+
+      let idx = 0;
+      const runNext = () => {
+        if (!tourRunning || myToken !== tourToken) return;
+        if (idx >= steps.length) {
+          finishTour();
+          return;
+        }
+        const s = steps[idx++];
+        document.getElementById("tourStepLabel").textContent = s.label;
+        if (s.el) highlightEl(s.el); else clearHighlights();
+        s.action();
+        setReply(s.say, [{ type: "info", text: s.label }]);
+        speakTourLine(s.say, myToken, runNext);
+      };
+      runNext();
+    }
+
+    function speakTourLine(text, token, onDone) {
+      lastSpoken = text;
+      if (!("speechSynthesis" in window)) { setTimeout(onDone, 2800); return; }
+      isSpeaking = true;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = document.getElementById("langSelect").value || "en-IN";
+      u.rate = 1.03;
+      let done = false;
+      const next = () => {
+        if (done || token !== tourToken) return;
+        done = true; isSpeaking = false;
+        setTimeout(onDone, 450);
+      };
+      u.onend = next; u.onerror = next;
+      setTimeout(next, Math.min(20000, Math.max(3500, text.length * 78)));
+      window.speechSynthesis.speak(u);
+    }
+
+    function finishTour() {
+      tourRunning = false;
+      localStorage.setItem(INTRO_KEY, "1");
+      clearHighlights();
+      document.getElementById("tourBar").classList.remove("active");
+      handsOnMode = false;
+      document.getElementById("handsOnBtn").classList.remove("active-mode");
+      document.getElementById("handsOnBtn").textContent = "Hands-On Mode: OFF";
+      currentView = { view: "home" };
+      renderStage();
+      shiftActive = true; awaitingCommand = true;
+      updateOrbUI();
+      startMicLoop();
+    }
+
+    function skipTour() {
+      tourToken += 1;
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      isSpeaking = false;
+      finishTour();
+      setReply("Intro skipped. Main sun raha hoon—boliye kya kaam karna hai!", [{ type: "info", text: "Shift Active" }]);
+    }
+
+    function openHelpPanel() {
+      if (tourRunning) skipTour();
+      handsOnMode = false;
+      document.getElementById("handsOnBtn").classList.remove("active-mode");
+      document.getElementById("handsOnBtn").textContent = "Hands-On Mode: OFF";
+      currentView = { view: "tutorial" };
+      renderStage();
+      const msg = "Help menu khul gaya hai. Ismein saare basic commands, Hands-On Mode, Manual Edit, Reverse, aur Shift End ka short guide hai.";
+      setReply(msg, [{ type: "info", text: "Quick Help & Commands" }]);
+      speakText(msg, false);
+    }
+
+    function openManualView() {
+      if (tourRunning) skipTour();
+      handsOnMode = false;
+      document.getElementById("handsOnBtn").classList.remove("active-mode");
+      document.getElementById("handsOnBtn").textContent = "Hands-On Mode: OFF";
+      currentView = { view: "manual" };
+      renderStage();
+    }
+
     function toggleHandsOnMode() {
+      if (tourRunning) skipTour();
       handsOnMode = !handsOnMode;
       const btn = document.getElementById("handsOnBtn");
       btn.textContent = handsOnMode ? "Hands-On Mode: ON" : "Hands-On Mode: OFF";
@@ -222,10 +393,16 @@
       const badge = document.getElementById("shiftBadge"), stopBtn = document.getElementById("stopShiftBtn");
       orb.classList.remove("standby", "awake");
 
-      if (!shiftActive) {
+      if (tourRunning) {
+        orb.classList.add("awake");
+        lbl.textContent = "INTRODUCING";
+        badge.className = "badge amber";
+        badge.textContent = "Self-Introduction Tour Running...";
+        stopBtn.style.display = "none";
+      } else if (!shiftActive) {
         lbl.textContent = "START SHIFT";
         badge.className = "badge amber";
-        badge.textContent = handsOnMode ? "Hands-On Review Mode Active (All Tabs Visible)" : "Shift Paused — Tap Orb to Start Voice Shift";
+        badge.textContent = handsOnMode ? "Hands-On Review Mode Active (All Tabs)" : "Tap START SHIFT for Always-On Voice";
         stopBtn.style.display = "none";
       } else if (teachContext || awaitingCommand || pendingNoise || pendingCustomer) {
         orb.classList.add("awake");
@@ -259,7 +436,7 @@
       u.lang = document.getElementById("langSelect").value || "en-IN";
       u.rate = 1.03;
       let done = false;
-      const resume = () => { if (done) return; done = true; isSpeaking = false; if (shiftActive && !preventRestart) restartTimer = setTimeout(startMicLoop, 380); };
+      const resume = () => { if (done) return; done = true; isSpeaking = false; if (shiftActive && !preventRestart && !tourRunning) restartTimer = setTimeout(startMicLoop, 380); };
       u.onend = resume; u.onerror = resume;
       setTimeout(resume, Math.min(18000, Math.max(2500, text.length * 75)));
       window.speechSynthesis.speak(u);
@@ -268,31 +445,35 @@
     function handleOrbTap() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) { setReply("Live mic needs Chrome or Edge.", [{ type:"warning", text:"Mic unavailable" }]); return; }
+      if (tourRunning) return;
       if (handsOnMode) toggleHandsOnMode();
-      const firstStart = !shiftActive && !tutorialPlayed;
-      shiftActive = true; awaitingCommand = true; playChime(820);
-      if (firstStart) {
-        tutorialPlayed = true;
-        sendCommand("Tutorial shuru karo", false, "text", false);
-      } else {
-        document.getElementById("liveTranscript").textContent = "Listening! Speak any Hinglish command...";
-        startMicLoop(); updateOrbUI();
+      playChime(820);
+
+      // First time ever (or after Reset Data): run the full Self-Introduction Tour!
+      if (!localStorage.getItem(INTRO_KEY)) {
+        startSelfIntroTour();
+        return;
       }
+
+      shiftActive = true; awaitingCommand = true;
+      document.getElementById("welcomeGate").style.display = "none";
+      document.getElementById("liveTranscript").textContent = "Listening! Speak any Hinglish command...";
+      startMicLoop(); updateOrbUI();
     }
 
     function stopShift() {
       shiftActive = false; awaitingCommand = false; teachContext = null;
       clearTimeout(wakeTimeout); clearTimeout(restartTimer);
       if (recognition) { recognition.onend = null; try { recognition.abort(); } catch (_) {} }
-      document.getElementById("liveTranscript").textContent = 'Shift paused. Tap "START SHIFT" to resume voice mode, or use Hands-On Mode to review.';
+      document.getElementById("liveTranscript").textContent = 'Shift paused. Tap "START SHIFT" to resume, or open Hands-On Mode.';
       updateOrbUI();
     }
 
-    function restartIfActive() { if (shiftActive && !isSpeaking) startMicLoop(); }
+    function restartIfActive() { if (shiftActive && !isSpeaking && !tourRunning) startMicLoop(); }
 
     function startMicLoop() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR || !shiftActive || isSpeaking) return;
+      if (!SR || !shiftActive || isSpeaking || tourRunning) return;
       clearTimeout(restartTimer);
       if (recognition) { recognition.onend = null; try { recognition.abort(); } catch (_) {} }
       recognition = new SR();
@@ -333,7 +514,7 @@
         }
       };
       recognition.onerror = (e) => { if (e.error === "not-allowed") { stopShift(); setReply("Mic permission blocked.", [{ type:"danger", text:"Allow mic access" }]); } };
-      recognition.onend = () => { if (shiftActive && !isSpeaking) restartTimer = setTimeout(startMicLoop, 320); };
+      recognition.onend = () => { if (shiftActive && !isSpeaking && !tourRunning) restartTimer = setTimeout(startMicLoop, 320); };
       try { recognition.start(); } catch (_) {}
       updateOrbUI();
     }
@@ -452,7 +633,6 @@
       const stage = document.getElementById("workspaceStage");
       if (!appState) return;
 
-      // HANDS-ON HOME REVIEW MODE: Shows ALL 4 Tabs/Panels at once
       if (handsOnMode) {
         const jobsHtml = appState.job_cards.length ? appState.job_cards.map((card) => `
           <div class="job-card ${card.status}">
@@ -463,7 +643,7 @@
 
         stage.innerHTML = `<div class="grid-2">
           <article class="panel">
-            <div class="panel-title"><span>1. Sellable Inventory &amp; Shop Tools</span><button class="btn" onclick="handsOnMode=false;currentView={view:'manual'};renderStage()">Edit Manually</button></div>
+            <div class="panel-title"><span>1. Sellable Inventory &amp; Shop Tools</span><button class="btn" onclick="openManualView()">Edit Manually</button></div>
             ${renderInventoryTable("all", {})}
             <div class="subhead">Non-Sellable Working Shop Tools</div>
             <div class="table-wrap"><table><thead><tr><th>Tool</th><th>Expense</th><th>Date</th></tr></thead><tbody>${appState.working_shop_tools.map((t) => `<tr><td>${esc(t.tool_name)}</td><td class="neg">-${rs(t.expense_cost)}</td><td style="color:var(--muted);">${esc(t.purchased_at.slice(0,10))}</td></tr>`).join("")}</tbody></table></div>
@@ -474,9 +654,7 @@
           </article>
           <article class="panel">
             <div class="panel-title"><span>3. Full P&amp;L Review Hub</span></div>
-            <div class="tabs">
-              ${[["day","Today"],["month","30-Day"],["people","People"],["pieces","Piece Audit"]].map(([k,l]) => `<button class="tab-btn ${reviewTab===k?"active":""}" onclick="setReviewTab('${k}')">${l}</button>`).join("")}
-            </div>
+            <div class="tabs">${[["day","Today"],["month","30-Day"],["people","People"],["pieces","Piece Audit"]].map(([k,l]) => `<button class="tab-btn ${reviewTab===k?"active":""}" onclick="setReviewTab('${k}')">${l}</button>`).join("")}</div>
             ${renderProfitBody(reviewTab)}
           </article>
           <article class="panel">
@@ -487,31 +665,41 @@
         return;
       }
 
-      // VOICE-FIRST SHIFT MODE: Only renders the requested view
       const v = currentView.view || "home", hl = currentView.highlights || {};
       if (v === "home") {
         stage.innerHTML = `<div class="home-hint"><strong>Voice-First Shift Workspace</strong><br/>Speak any command to open a view, or tap <strong>Hands-On Mode</strong> above to review all tabs at home.</div>`;
         return;
       }
 
+      // BRIEF REPEATABLE HELP & COMMANDS PANEL
       if (v === "tutorial") {
         stage.innerHTML = `<article class="panel">
-          <div class="panel-title"><span>Complete UstaadVoice Command Menu</span><button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button></div>
-          <div class="table-wrap"><table><thead><tr><th>Category</th><th>Say This (Hinglish / Hindi)</th><th>What It Does</th></tr></thead><tbody>
-            <tr><td><strong>Wake Word</strong></td><td>"Hey Ustaad" / "Oye Ustaad"</td><td>Wakes hands-free mode or runs a command in one breath.</td></tr>
-            <tr><td><strong>Open Khata</strong></td><td>"Ramesh ka khata kholo" / "Amit ka naya khata kholo"</td><td>Opens Khata (creates usable TEMP customer if new).</td></tr>
-            <tr><td><strong>Open / Switch Bill</strong></td><td>"Ramesh ka bill kholo" → "Ramesh ka bill band karo"</td><td>Opens that bike's bill + live inventory; minimizes view to switch bikes while keeping Khata open.</td></tr>
-            <tr><td><strong>Parts + Loss Alert</strong></td><td>"2 chota tayar likho" / "Motul oil 250 mein"</td><td>Bills parts (works on TEMP items too); flashes red PIECE LOSS if below cost.</td></tr>
-            <tr><td><strong>Direct Labor</strong></td><td>"200 labor likho" / "300 majduri jodo"</td><td>Adds labor directly into the active bill.</td></tr>
-            <tr><td><strong>Finalize Khata</strong></td><td>"Suresh ka khata band karo"</td><td>Closes Khata permanently (locked from reverse) + sends WhatsApp UPI receipt.</td></tr>
-            <tr><td><strong>B2B + New Item</strong></td><td>"Gupta Spares se 10 Spark Plug aaya hazar mein"</td><td>Restocks known items (green). For brand-new items, asks: <em>"Yeh tool hai ki bechne ke liye?"</em></td></tr>
-            <tr><td><strong>Block Tool Sale</strong></td><td>"4412 ke bill mein wrench add karo"</td><td>Blocks accidental billing of non-sellable shop tools.</td></tr>
-            <tr><td><strong>Reverse / Undo</strong></td><td>"Galat ho gaya" / "Undo karo" / "4412 ke bill se Motul oil hatao"</td><td>Reverses last B2C/B2B/tool entry. Blocked if B2B stock is used or Khata is closed.</td></tr>
-            <tr><td><strong>Inspect &amp; Open Bills</strong></td><td>"4412 ke bill mein kya kya laga hai?" · "Abhi kiska khata khula hai?"</td><td>Reads bill items aloud or lists all open Khatas.</td></tr>
-            <tr><td><strong>B2B Source &amp; Stock</strong></td><td>"Motul oil kis vendor se aaya?" · "Inventory dikhao" · "Low stock"</td><td>Shows vendor source, full/partial/low-stock inventory, or speaks rate &amp; count.</td></tr>
-            <tr><td><strong>Focused Profit</strong></td><td>"Aaj ka profit" · "Mahine ka profit" · "Ramesh ka hisaab" · "Piece loss"</td><td>Opens ONLY the requested profit view and announces it aloud.</td></tr>
-            <tr><td><strong>Learn &amp; Manual</strong></td><td>"Kuch naya sikho" · "Manual mode kholo" · "Shift band kar do"</td><td>2-way voice learning, manual editing, or hands-free shift pause.</td></tr>
-          </tbody></table></div></article>`;
+          <div class="panel-title">
+            <span>Quick Help &amp; Basic Commands</span>
+            <div class="row">
+              <button class="btn primary" onclick="startSelfIntroTour()">Replay Full Intro Tour</button>
+              <button class="btn" onclick="currentView={view:'home'};renderStage()">Close</button>
+            </div>
+          </div>
+          <div class="subhead">Basic Voice Commands</div>
+          <div class="table-wrap"><table><thead><tr><th>Action</th><th>Say This</th></tr></thead><tbody>
+            <tr><td><strong>Wake / Start</strong></td><td>"Hey Ustaad" (or speak any command directly)</td></tr>
+            <tr><td><strong>Khata &amp; Bill</strong></td><td>"Ramesh ka khata kholo" · "Ramesh ka bill kholo" · "Ramesh ka bill band karo" (switch bike)</td></tr>
+            <tr><td><strong>Add Parts &amp; Labor</strong></td><td>"2 chota tayar likho" · "Motul oil 250 mein" · "200 labor likho"</td></tr>
+            <tr><td><strong>Finalize Khata</strong></td><td>"Suresh ka khata band karo" (locks record + sends WhatsApp UPI)</td></tr>
+            <tr><td><strong>B2B Stock &amp; New Item</strong></td><td>"Gupta Spares se 10 Spark Plug aaya hazar mein" (asks: Tool or Sellable?)</td></tr>
+            <tr><td><strong>Reverse / Undo</strong></td><td>"Galat ho gaya" · "4412 ke bill se Motul oil hatao" (blocked if used/closed)</td></tr>
+            <tr><td><strong>Check Info</strong></td><td>"Abhi kiska khata khula hai?" · "Motul oil kis vendor se aaya?" · "Inventory dikhao"</td></tr>
+            <tr><td><strong>Profit Views</strong></td><td>"Aaj ka profit" · "Mahine ka profit" · "Ramesh ka hisaab" · "Piece loss"</td></tr>
+            <tr><td><strong>Teach &amp; End Shift</strong></td><td>"Kuch naya sikho" · "Manual mode kholo" · "Shift band kar do"</td></tr>
+          </tbody></table></div>
+          <div class="subhead">Key App Features Reminder</div>
+          <div style="font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px;">
+            <div>• <strong>Hands-On Mode (Top Bar):</strong> Opens all 4 tabs at once for end-of-day review at home.</div>
+            <div>• <strong>Manual Edit &amp; Accents:</strong> Edit stock/names anytime, or finalize temporary shift names at shift end.</div>
+            <div>• <strong>Safety Guardrails:</strong> Blocks tool sales, flags piece loss in red, and protects closed Khatas &amp; used B2B stock.</div>
+          </div>
+        </article>`;
         return;
       }
 
@@ -601,11 +789,25 @@
       document.getElementById("receiptModal").classList.add("open");
     }
     async function resetData() {
+      if (tourRunning) skipTour();
+      localStorage.removeItem(INTRO_KEY);
       const data = await safeFetch("/api/reset", { method:"POST" });
       teachContext = null; activeBillId = null; currentView = { view: "home" };
-      appState = data.state; renderAll(); setReply(data.spoken_reply, [{ type:"info", text:"Data reset (0 bills)." }]);
+      appState = data.state; renderAll();
+      document.getElementById("welcomeGate").style.display = "block";
+      highlightEl("voiceOrb");
+      setReply("Data reset! Tap START SHIFT to run the full self-introduction tour.", [{ type:"info", text:"Clean Slate · Ready for Intro Tour" }]);
     }
-    async function init() { try { appState = await safeFetch("/api/state"); renderAll(); } catch (e) { setReply("Error: " + e.message, [{ type:"danger", text:e.message }]); } }
+    async function init() {
+      try {
+        appState = await safeFetch("/api/state");
+        renderAll();
+        if (!localStorage.getItem(INTRO_KEY)) {
+          document.getElementById("welcomeGate").style.display = "block";
+          highlightEl("voiceOrb");
+        }
+      } catch (e) { setReply("Error: " + e.message, [{ type:"danger", text:e.message }]); }
+    }
     init();
   </script>
 </body>
